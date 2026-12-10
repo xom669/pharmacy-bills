@@ -21,7 +21,7 @@ import {
   setConfiguredApiBaseUrl,
   syncService,
 } from '../../sync/SyncService';
-import { checkForAppUpdates } from '../../utils/updater';
+import { checkForAppUpdates, type UpdateStatus } from '../../utils/updater';
 import { useAppVersion } from '../../utils/appVersion';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -48,6 +48,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [draft, setDraft] = useState<PharmacySettings>(() => structuredClone(settings));
   const [scannerTest, setScannerTest] = useState('');
   const [apiUrl, setApiUrl] = useState(() => getConfiguredApiBaseUrl());
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
 
   const [editingSocials, setEditingSocials] = useState(false);
   const [socials, setSocials] = useState<{
@@ -859,17 +860,45 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <Button
               size="sm"
               variant="secondary"
-              icon={<RefreshCw className="w-3.5 h-3.5" />}
+              disabled={updateStatus?.phase === 'CHECKING' || updateStatus?.phase === 'INSTALLING'}
+              icon={
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    updateStatus?.phase === 'CHECKING' || updateStatus?.phase === 'INSTALLING'
+                      ? 'animate-spin'
+                      : ''
+                  }`}
+                />
+              }
               onClick={async () => {
-                const res = await checkForAppUpdates();
+                const res = await checkForAppUpdates((status) => {
+                  setUpdateStatus(status);
+                });
+                setUpdateStatus(res);
                 pushToast({
-                  kind: res.status === 'UNAVAILABLE' ? 'warning' : 'info',
-                  title: 'Software Update Check',
+                  kind:
+                    res.phase === 'FAILED'
+                      ? 'error'
+                      : res.phase === 'UP_TO_DATE' || res.phase === 'UPDATE_INSTALLED'
+                        ? 'success'
+                        : 'info',
+                  title:
+                    res.phase === 'FAILED'
+                      ? 'Update Check Failed'
+                      : res.phase === 'UP_TO_DATE'
+                        ? 'Up to Date'
+                        : res.phase === 'UPDATE_INSTALLED'
+                          ? 'Update Installing'
+                          : 'Software Update Check',
                   description: res.message,
                 });
               }}
             >
-              Check for Updates
+              {updateStatus?.phase === 'CHECKING'
+                ? 'Checking…'
+                : updateStatus?.phase === 'INSTALLING'
+                  ? 'Installing…'
+                  : 'Check for Updates'}
             </Button>
             <Button
               size="sm"
@@ -881,6 +910,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </Button>
           </div>
         </div>
+
+        {updateStatus && (
+          <div
+            role="status"
+            className={`px-3 py-2 rounded-lg border text-xs font-medium ${
+              updateStatus.phase === 'FAILED'
+                ? 'bg-status-crimson-bg border-red-200 text-status-crimson-text'
+                : updateStatus.phase === 'UP_TO_DATE' || updateStatus.phase === 'UPDATE_INSTALLED'
+                  ? 'bg-status-emerald-bg border-emerald-200 text-status-emerald-text'
+                  : 'bg-surface-container-low border-slate-200 text-on-surface'
+            }`}
+          >
+            {updateStatus.message}
+          </div>
+        )}
 
         <p className="text-xs text-on-surface-variant leading-relaxed">
           <strong>Pharmacy Bills v{appVersion}</strong> is an offline-first retail pharmacy billing (POS), batch/FEFO stock ledger, customer dues, expenses, GST analytics, and multi-format print system (80 mm Thermal, A5 Landscape, A4 Portrait) engineered with React, TypeScript, Rust/Tauri desktop packaging, and Neon PostgreSQL sync readiness.

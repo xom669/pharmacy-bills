@@ -1,0 +1,59 @@
+name: Release Pharmacy Bills (Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web/src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build -w packages/shared
+
+      - name: Typecheck and run tests
+        run: |
+          npm run typecheck
+          npm test
+          cargo test --manifest-path apps/web/src-tauri/Cargo.toml
+
+      - name: Build, sign, and publish Windows MSI + updater latest.json
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: apps/web
+          tagName: ${{ github.ref_name }}
+          releaseName: Pharmacy Bills ${{ github.ref_name }}
+          releaseBody: |
+            Windows MSI installer and signed auto-updater artifacts (`latest.json`) for ${{ github.ref_name }}.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --bundles msi
