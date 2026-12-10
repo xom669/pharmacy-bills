@@ -1,10 +1,10 @@
+import { getAppVersion, isTauriDesktop } from './appVersion';
+
+export { isTauriDesktop };
+
 export interface UpdateCheckResult {
   status: 'UP_TO_DATE' | 'UPDATE_INSTALLED' | 'BROWSER_MODE' | 'UNAVAILABLE';
   message: string;
-}
-
-export function isTauriDesktop(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
 export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
@@ -20,9 +20,10 @@ export async function checkForAppUpdates(): Promise<UpdateCheckResult> {
     const { relaunch } = await import('@tauri-apps/plugin-process');
     const update = await check();
     if (!update) {
+      const currentVersion = await getAppVersion();
       return {
         status: 'UP_TO_DATE',
-        message: 'Pharmacy Bills v1.0.1 is up to date.',
+        message: `Pharmacy Bills v${currentVersion} is up to date.`,
       };
     }
 

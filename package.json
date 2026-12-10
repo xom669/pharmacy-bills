@@ -1,6 +1,6 @@
 {
   "name": "medpulse-pos",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -15,7 +15,8 @@
     "typecheck": "npm run typecheck -w packages/shared && npm run typecheck -w apps/web && npm run typecheck -w apps/api",
     "test": "npm run test -w packages/shared && npm run test -w apps/web && npm run test -w apps/api",
     "test:e2e": "npm run test:e2e -w apps/web",
-    "lint": "eslint packages apps"
+    "lint": "eslint packages apps",
+    "version:sync": "node scripts/sync-version.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

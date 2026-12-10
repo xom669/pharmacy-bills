@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo, ShortcutBadge } from '../ui';
 import type { PharmacySettings } from '@medpulse/shared';
+import { useAppVersion } from '../../utils/appVersion';
 
 interface SidebarProps {
   settings: PharmacySettings;
@@ -37,6 +38,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
+  const appVersion = useAppVersion();
   return (
     <>
       {mobileOpen && (
@@ -65,7 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {settings.profile.name}
             </div>
             <div className="text-[11px] font-mono text-on-surface-variant mt-0.5 break-all">
-              {settings.profile.dlNo ? `DL: ${settings.profile.dlNo}` : 'v1.0.1 · Pharmacy Bills'}
+              {settings.profile.dlNo ? `DL: ${settings.profile.dlNo}` : `v${appVersion} · Pharmacy Bills`}
             </div>
           </div>
         </div>

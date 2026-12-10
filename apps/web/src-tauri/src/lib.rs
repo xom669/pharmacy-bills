@@ -6,20 +6,19 @@ use billing::{compute_totals_paise, RustInvoiceTotals, RustLineInput};
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
-    pub name: &'static str,
-    pub version: &'static str,
+    pub name: String,
+    pub version: String,
     pub author: &'static str,
-    pub built_on: &'static str,
     pub runtime: &'static str,
 }
 
 #[tauri::command]
-fn get_app_info() -> AppInfo {
+fn get_app_info(app: tauri::AppHandle) -> AppInfo {
+    let info = app.package_info();
     AppInfo {
-        name: "Pharmacy Bills",
-        version: "1.0.0",
+        name: info.name.clone(),
+        version: info.version.to_string(),
         author: "Dipanjan Baidya",
-        built_on: "09 Dec 2026",
         runtime: "Tauri v2 (Rust)",
     }
 }

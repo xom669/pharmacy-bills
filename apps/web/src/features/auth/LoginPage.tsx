@@ -16,6 +16,7 @@ import type { PharmacySettings } from '@medpulse/shared';
 import { BrandLogo, Button, Input, StatusBadge, Tabs } from '../../components/ui';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useSyncStore } from '../../stores/useSyncStore';
+import { useAppVersion } from '../../utils/appVersion';
 
 interface LoginPageProps {
   settings: PharmacySettings;
@@ -25,6 +26,7 @@ interface LoginPageProps {
 type LoginTab = 'USER_ID' | 'EMAIL';
 
 export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => {
+  const appVersion = useAppVersion();
   const loginWithCredentials = useAuthStore((s) => s.loginWithCredentials);
   const loginAsGuest = useAuthStore((s) => s.loginAsGuest);
   const syncStatus = useSyncStore((s) => s.status);
@@ -97,7 +99,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
                   {settings.profile.name || 'Pharmacy Bills'}
                 </div>
                 <div className="text-xs font-mono text-on-surface-variant mt-0.5">
-                  Version 1.0.1
+                  Version {appVersion}
                 </div>
                 {settings.profile.dlNo && (
                   <div className="text-xs font-mono text-on-surface-variant">

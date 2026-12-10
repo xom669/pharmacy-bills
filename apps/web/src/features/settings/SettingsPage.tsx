@@ -22,6 +22,7 @@ import {
   syncService,
 } from '../../sync/SyncService';
 import { checkForAppUpdates } from '../../utils/updater';
+import { useAppVersion } from '../../utils/appVersion';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { BrandLogo, Button, Input, StatusBadge, Tabs } from '../../components/ui';
@@ -40,6 +41,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onToggleDarkMode,
 }) => {
   const pushToast = useToastStore((s) => s.pushToast);
+  const appVersion = useAppVersion();
   const authSession = useAuthStore((s) => s.session);
   const updateSessionCredentials = useAuthStore((s) => s.updateSessionCredentials);
   const [tab, setTab] = useState<SettingsTab>('PHARMACY');
@@ -849,7 +851,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 About (Dipanjan Baidya)
               </h2>
               <p className="text-xs font-mono text-primary font-semibold mt-0.5">
-                Pharmacy Bills · Version 1.0.1 · Built on 10 Dec 2026, 12:50 AM IST
+                Pharmacy Bills · Version {appVersion}
               </p>
             </div>
           </div>
@@ -881,7 +883,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         <p className="text-xs text-on-surface-variant leading-relaxed">
-          <strong>Pharmacy Bills v1.0.1</strong> is an offline-first retail pharmacy billing (POS), batch/FEFO stock ledger, customer dues, expenses, GST analytics, and multi-format print system (80 mm Thermal, A5 Landscape, A4 Portrait) engineered with React, TypeScript, Rust/Tauri desktop packaging, and Neon PostgreSQL sync readiness.
+          <strong>Pharmacy Bills v{appVersion}</strong> is an offline-first retail pharmacy billing (POS), batch/FEFO stock ledger, customer dues, expenses, GST analytics, and multi-format print system (80 mm Thermal, A5 Landscape, A4 Portrait) engineered with React, TypeScript, Rust/Tauri desktop packaging, and Neon PostgreSQL sync readiness.
         </p>
 
         {editingSocials ? (

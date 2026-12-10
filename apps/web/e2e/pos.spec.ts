@@ -69,7 +69,7 @@ async function seedGoldenItemsViaIndexedDB(page: Page) {
   await expect(page.getByText('Sales (Invoice POS)')).toBeVisible();
 }
 
-test.describe('Pharmacy Bills v1.0.1 E2E', () => {
+test.describe('Pharmacy Bills E2E', () => {
   test('starts completely fresh, supports 0000/0000, Guest mode, Dark/Light theme, and Settings About', async ({
     page,
   }) => {
@@ -89,10 +89,10 @@ test.describe('Pharmacy Bills v1.0.1 E2E', () => {
     await page.getByRole('button', { name: /Sign In with User ID/i }).click();
     await expect(page).toHaveURL(/\/settings$/);
 
-    // Verify About (Dipanjan Baidya) + Brand Logo + Version 1.0.1 + Theme toggle
+    // Verify About (Dipanjan Baidya) + Brand Logo + runtime Version + Theme toggle
     await expect(page.getByText('About (Dipanjan Baidya)')).toBeVisible();
     await expect(page.getByRole('img', { name: 'Pharmacy Bills Logo' }).first()).toBeVisible();
-    await expect(page.getByText(/Version 1\.0\.1/)).toBeVisible();
+    await expect(page.getByText(/Version \d+\.\d+\.\d+/)).toBeVisible();
     await page.getByRole('button', { name: /Theme: Light \(Default\)/i }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
     await page.getByRole('button', { name: /Theme: Dark/i }).click();
