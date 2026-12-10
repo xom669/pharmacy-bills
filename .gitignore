@@ -10,3 +10,6 @@ apps/web/dev-dist/
 apps/web/src-tauri/target/
 apps/web/src-tauri/.tauri-updater.key
 backup 0.01/
+
+email:pharmacy.bills.v1@gmail.com
+password:dipanjanbaidya2007
