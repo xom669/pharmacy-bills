@@ -679,7 +679,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               Local Backup & Restore (IndexedDB Snapshot)
             </h3>
             <p className="text-xs text-status-amber-text bg-status-amber-bg border border-amber-200 rounded-lg px-3 py-2">
-              Data is currently stored in WebView2 IndexedDB &amp; localStorage. Uninstalling the app or clearing WebView2 profile data can wipe local records—export a JSON backup before updating.
+              Data is currently stored in WebView2 IndexedDB &amp; localStorage. Uninstalling the app or clearing WebView2 profile data can wipe local records—export a JSON backup before updating. Automatic pre-update backups are saved to <code className="font-mono">Documents\PharmacyBills\backups</code>.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -821,11 +821,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <Button
               size="sm"
               variant="secondary"
-              disabled={updateStatus?.phase === 'CHECKING' || updateStatus?.phase === 'INSTALLING'}
+              disabled={
+                updateStatus?.phase === 'CHECKING' ||
+                updateStatus?.phase === 'BACKING_UP' ||
+                updateStatus?.phase === 'INSTALLING'
+              }
               icon={
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
-                    updateStatus?.phase === 'CHECKING' || updateStatus?.phase === 'INSTALLING'
+                    updateStatus?.phase === 'CHECKING' ||
+                    updateStatus?.phase === 'BACKING_UP' ||
+                    updateStatus?.phase === 'INSTALLING'
                       ? 'animate-spin'
                       : ''
                   }`}
@@ -840,26 +846,32 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   kind:
                     res.phase === 'FAILED'
                       ? 'error'
-                      : res.phase === 'UP_TO_DATE' || res.phase === 'UPDATE_INSTALLED'
-                        ? 'success'
-                        : 'info',
+                      : res.phase === 'BLOCKED_ACTIVE_BILL'
+                        ? 'warning'
+                        : res.phase === 'UP_TO_DATE' || res.phase === 'UPDATE_INSTALLED'
+                          ? 'success'
+                          : 'info',
                   title:
                     res.phase === 'FAILED'
-                      ? 'Update Check Failed'
-                      : res.phase === 'UP_TO_DATE'
-                        ? 'Up to Date'
-                        : res.phase === 'UPDATE_INSTALLED'
-                          ? 'Update Installing'
-                          : 'Software Update Check',
+                      ? 'Update Failed'
+                      : res.phase === 'BLOCKED_ACTIVE_BILL'
+                        ? 'Finish Active Bill First'
+                        : res.phase === 'UP_TO_DATE'
+                          ? 'Up to Date'
+                          : res.phase === 'UPDATE_INSTALLED'
+                            ? 'Update Installing'
+                            : 'Software Update Check',
                   description: res.message,
                 });
               }}
             >
               {updateStatus?.phase === 'CHECKING'
                 ? 'Checking…'
-                : updateStatus?.phase === 'INSTALLING'
-                  ? 'Installing…'
-                  : 'Check for Updates'}
+                : updateStatus?.phase === 'BACKING_UP'
+                  ? 'Backing up…'
+                  : updateStatus?.phase === 'INSTALLING'
+                    ? 'Installing…'
+                    : 'Check for Updates'}
             </Button>
             <Button
               size="sm"
@@ -878,9 +890,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             className={`px-3 py-2 rounded-lg border text-xs font-medium ${
               updateStatus.phase === 'FAILED'
                 ? 'bg-status-crimson-bg border-red-200 text-status-crimson-text'
-                : updateStatus.phase === 'UP_TO_DATE' || updateStatus.phase === 'UPDATE_INSTALLED'
-                  ? 'bg-status-emerald-bg border-emerald-200 text-status-emerald-text'
-                  : 'bg-surface-container-low border-slate-200 text-on-surface'
+                : updateStatus.phase === 'BLOCKED_ACTIVE_BILL'
+                  ? 'bg-status-amber-bg border-amber-200 text-status-amber-text'
+                  : updateStatus.phase === 'UP_TO_DATE' || updateStatus.phase === 'UPDATE_INSTALLED'
+                    ? 'bg-status-emerald-bg border-emerald-200 text-status-emerald-text'
+                    : 'bg-surface-container-low border-slate-200 text-on-surface'
             }`}
           >
             {updateStatus.message}

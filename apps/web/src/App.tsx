@@ -60,6 +60,9 @@ function AppRoutes() {
       const existingCount = await db.items.count();
       if (existingCount === 0) setInitialBootSync(true);
       await ensureDatabaseSeeded();
+      if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+        void navigator.storage.persist().catch(() => {});
+      }
       await syncService.refreshPendingCount();
       void syncService.pullDelta();
       if (mounted) {

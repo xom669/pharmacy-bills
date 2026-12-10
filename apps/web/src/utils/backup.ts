@@ -220,3 +220,62 @@ export async function importBackupViaTauriDialog(): Promise<{
   const summary = await restoreFullBackupPayload(contents);
   return { imported: true, ...summary };
 }
+
+export const PRE_UPDATE_BACKUP_DIR = 'PharmacyBills/backups';
+export const MAX_PRE_UPDATE_BACKUPS = 10;
+
+export function selectBackupsToPrune(filenames: string[], keep = MAX_PRE_UPDATE_BACKUPS): string[] {
+  const preUpdateFiles = filenames
+    .filter((name) => /^pre-update_.*\.json$/i.test(name))
+    .sort((a, b) => b.localeCompare(a));
+  return preUpdateFiles.slice(Math.max(0, keep));
+}
+
+export async function createPreUpdateBackup(targetVersion: string): Promise<{
+  filename: string;
+  relativePath: string;
+}> {
+  const payload = await buildFullBackupPayload();
+  const json = JSON.stringify(payload, null, 2);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const safeVersion = targetVersion.replace(/[^0-9A-Za-z._-]/g, '_');
+  const filename = `pre-update_${stamp}_to-v${safeVersion}.json`;
+  const relativePath = `${PRE_UPDATE_BACKUP_DIR}/${filename}`;
+
+  const { BaseDirectory, mkdir, readDir, remove, writeTextFile } = await import(
+    '@tauri-apps/plugin-fs'
+  );
+
+  await mkdir(PRE_UPDATE_BACKUP_DIR, {
+    baseDir: BaseDirectory.Document,
+    recursive: true,
+  });
+
+  await writeTextFile(relativePath, json, {
+    baseDir: BaseDirectory.Document,
+  });
+
+  // Best-effort pruning of older pre-update snapshots beyond MAX_PRE_UPDATE_BACKUPS
+  try {
+    const entries = await readDir(PRE_UPDATE_BACKUP_DIR, {
+      baseDir: BaseDirectory.Document,
+    });
+    const toDelete = selectBackupsToPrune(
+      entries.filter((e) => e.isFile && e.name).map((e) => e.name)
+    );
+    await Promise.all(
+      toDelete.map((name) =>
+        remove(`${PRE_UPDATE_BACKUP_DIR}/${name}`, {
+          baseDir: BaseDirectory.Document,
+        })
+      )
+    );
+  } catch {
+    // Non-fatal: the newly created pre-update backup is already safely written
+  }
+
+  return {
+    filename,
+    relativePath: `Documents\\PharmacyBills\\backups\\${filename}`,
+  };
+}

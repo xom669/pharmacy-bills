@@ -29,9 +29,12 @@ Because IndexedDB and `localStorage` live inside WebView2's browser profile fold
 
 ## Interim Safeguard (v1.0.2)
 
-Until the full migration to a local SQLite database in the OS app data directory (planned for **v1.1.0**), use **Settings → Backup, Scanner & Sync → Export Full Backup (.json)** regularly (and always before upgrading) to save a complete JSON snapshot of all IndexedDB tables and preferences via the native Tauri save dialog.
+Until the full migration to a local SQLite database in the OS app data directory (planned for **v1.1.0**):
+
+1. **Manual backup:** Use **Settings → Backup, Scanner & Sync → Export Full Backup (.json)** regularly to save a complete JSON snapshot of all IndexedDB tables and preferences via the native Tauri save dialog.
+2. **Automatic pre-update backup:** Before any in-app update installs, Pharmacy Bills checks that no POS bill is active in the cart, automatically saves a timestamped JSON snapshot to `Documents\PharmacyBills\backups\` (keeping the latest 10), and **cancels the update** if writing that backup fails.
 
 ## Minimal Tauri Permissions Added
 
 - `dialog:allow-open`, `dialog:allow-save` — let the user pick a backup `.json` file via native OS dialogs.
-- `fs:allow-read-text-file`, `fs:allow-write-text-file` — read/write only the specific file chosen by the user in the dialog.
+- `fs:allow-read-text-file`, `fs:allow-write-text-file`, `fs:allow-mkdir`, `fs:allow-read-dir`, `fs:allow-remove` — read/write user-selected dialog files and manage automatic pre-update backups strictly inside the scoped `$DOCUMENT/PharmacyBills/**` folder (`fs:scope`).

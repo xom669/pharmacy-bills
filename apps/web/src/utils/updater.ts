@@ -1,10 +1,14 @@
 import { getAppVersion, isTauriDesktop } from './appVersion';
+import { createPreUpdateBackup } from './backup';
+import { usePosStore } from '../stores/usePosStore';
 
 export { isTauriDesktop };
 
 export type UpdatePhase =
   | 'IDLE'
   | 'CHECKING'
+  | 'BACKING_UP'
+  | 'BLOCKED_ACTIVE_BILL'
   | 'INSTALLING'
   | 'UP_TO_DATE'
   | 'UPDATE_INSTALLED'
@@ -15,6 +19,7 @@ export interface UpdateStatus {
   phase: UpdatePhase;
   message: string;
   version?: string;
+  backupPath?: string;
 }
 
 export async function checkForAppUpdates(
@@ -49,10 +54,41 @@ export async function checkForAppUpdates(
       return res;
     }
 
+    if (usePosStore.getState().lines.length > 0) {
+      const blocked: UpdateStatus = {
+        phase: 'BLOCKED_ACTIVE_BILL',
+        version: update.version,
+        message: `Update v${update.version} is available. Finish or hold the active POS bill before updating.`,
+      };
+      onStatus?.(blocked);
+      return blocked;
+    }
+
+    onStatus?.({
+      phase: 'BACKING_UP',
+      version: update.version,
+      message: `Update v${update.version} found. Saving automatic pre-update backup…`,
+    });
+
+    let backupInfo: { filename: string; relativePath: string };
+    try {
+      backupInfo = await createPreUpdateBackup(update.version);
+    } catch (backupErr) {
+      const reason = backupErr instanceof Error ? backupErr.message : 'Unable to write backup';
+      const failedBackup: UpdateStatus = {
+        phase: 'FAILED',
+        version: update.version,
+        message: `Automatic pre-update backup failed (${reason}). Update cancelled to protect your data.`,
+      };
+      onStatus?.(failedBackup);
+      return failedBackup;
+    }
+
     onStatus?.({
       phase: 'INSTALLING',
       version: update.version,
-      message: `Update v${update.version} found. Downloading and installing…`,
+      backupPath: backupInfo.relativePath,
+      message: `Backup saved (${backupInfo.relativePath}). Downloading v${update.version}…`,
     });
 
     let downloaded = 0;
@@ -63,7 +99,8 @@ export async function checkForAppUpdates(
         onStatus?.({
           phase: 'INSTALLING',
           version: update.version,
-          message: `Downloading v${update.version}…`,
+          backupPath: backupInfo.relativePath,
+          message: `Backup saved. Downloading v${update.version}…`,
         });
       } else if (event.event === 'Progress') {
         downloaded += event.data.chunkLength;
@@ -71,6 +108,7 @@ export async function checkForAppUpdates(
         onStatus?.({
           phase: 'INSTALLING',
           version: update.version,
+          backupPath: backupInfo.relativePath,
           message:
             pct !== null
               ? `Downloading v${update.version} (${pct}%)…`
@@ -80,6 +118,7 @@ export async function checkForAppUpdates(
         onStatus?.({
           phase: 'INSTALLING',
           version: update.version,
+          backupPath: backupInfo.relativePath,
           message: `Installing v${update.version} and restarting…`,
         });
       }
@@ -88,7 +127,8 @@ export async function checkForAppUpdates(
     const installed: UpdateStatus = {
       phase: 'UPDATE_INSTALLED',
       version: update.version,
-      message: `Updated to v${update.version}. Relaunching…`,
+      backupPath: backupInfo.relativePath,
+      message: `Updated to v${update.version} (backup: ${backupInfo.relativePath}). Relaunching…`,
     };
     onStatus?.(installed);
     await relaunch();

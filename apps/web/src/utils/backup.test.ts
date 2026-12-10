@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/dexie';
 import { createDefaultSettings } from '../db/defaults';
-import { buildFullBackupPayload, restoreFullBackupPayload } from './backup';
+import {
+  buildFullBackupPayload,
+  restoreFullBackupPayload,
+  selectBackupsToPrune,
+} from './backup';
 
 describe('JSON Backup & Restore', () => {
   beforeEach(async () => {
@@ -46,5 +50,17 @@ describe('JSON Backup & Restore', () => {
     await expect(restoreFullBackupPayload('{"foo": 1}')).rejects.toThrow(
       /Invalid backup structure/i
     );
+  });
+
+  it('prunes only pre-update JSON snapshots beyond the keep limit', () => {
+    const files = [
+      'pre-update_2026-12-01T10-00-00-000Z_to-v1.0.2.json',
+      'pre-update_2026-12-03T10-00-00-000Z_to-v1.0.3.json',
+      'pre-update_2026-12-02T10-00-00-000Z_to-v1.0.2.json',
+      'manual-backup.json',
+    ];
+    expect(selectBackupsToPrune(files, 2)).toEqual([
+      'pre-update_2026-12-01T10-00-00-000Z_to-v1.0.2.json',
+    ]);
   });
 });
