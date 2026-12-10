@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Pharmacy {
+  id        String   @id
+  name      String
+  gstin     String
+  dlNo      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SyncEvent {
+  seq            Int      @id @default(autoincrement())
+  pharmacyId     String
+  counterId      String
+  idempotencyKey String   @unique
+  entityType     String
+  entityId       String
+  payloadJson    Json
+  createdAt      DateTime @default(now())
+
+  @@index([pharmacyId, seq])
+}
+
+model Invoice {
+  id              String   @id
+  pharmacyId      String
+  counterId       String
+  invoiceNo       String
+  status          String
+  netPayablePaise Int
+  payloadJson     Json
+  createdAt       DateTime
+
+  @@unique([pharmacyId, counterId, invoiceNo])
+  @@index([pharmacyId, createdAt])
+}
+
+model StockMovement {
+  id            String   @id
+  pharmacyId    String
+  itemId        String
+  batchId       String
+  type          String
+  qtyUnitsDelta Int
+  unitCostPaise Int
+  referenceType String
+  referenceId   String
+  counterId     String
+  createdAt     DateTime
+
+  @@index([pharmacyId, batchId])
+}
+
+model ConflictLog {
+  id              String   @id @default(uuid())
+  pharmacyId      String
+  entityType      String
+  entityId        String
+  reason          String
+  localTimestamp  String
+  serverTimestamp String
+  resolvedAt      DateTime @default(now())
+}

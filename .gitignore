@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+.env
+*.local
+playwright-report/
+test-results/
+coverage/
+apps/web/dev-dist/
+apps/web/src-tauri/target/
+apps/web/src-tauri/.tauri-updater.key
+backup 0.01/
