@@ -1,6 +1,10 @@
 import React from 'react';
-import type { InvoiceViewModel, PrintFormatOptions } from '@medpulse/shared';
-import { BrandLogo } from '../ui/BrandLogo';
+import {
+  resolvePharmacyNameFontFamily,
+  type InvoiceViewModel,
+  type PrintFormatOptions,
+} from '@medpulse/shared';
+import { PrintBillLogo } from './PrintBillLogo';
 
 interface ThermalReceiptProps {
   vm: InvoiceViewModel;
@@ -37,18 +41,14 @@ export const ThermalReceipt: React.FC<ThermalReceiptProps> = ({
       )}
 
       {/* Header */}
-      <div className="text-center space-y-0.5">
-        {options.showLogo &&
-          (vm.pharmacy.logoDataUrl ? (
-            <img
-              src={vm.pharmacy.logoDataUrl}
-              alt="Logo"
-              className="w-8 h-8 mx-auto object-contain grayscale contrast-200 mb-1"
-            />
-          ) : (
-            <BrandLogo size={32} monochrome className="mx-auto mb-1" />
-          ))}
-        <div className="font-bold text-[13px] uppercase tracking-tight">
+      <div className="text-center space-y-0.5 break-inside-avoid">
+        {options.showLogo && (
+          <PrintBillLogo logoDataUrl={vm.pharmacy.logoDataUrl} variant="thermal" centered />
+        )}
+        <div
+          className="font-bold text-[13.5px] uppercase tracking-tight leading-tight break-words"
+          style={{ fontFamily: resolvePharmacyNameFontFamily(vm.pharmacy.nameFontFamily) }}
+        >
           {vm.pharmacy.name}
         </div>
         <div className="text-[10px]">{vm.pharmacy.address}</div>

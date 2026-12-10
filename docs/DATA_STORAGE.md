@@ -1,4 +1,4 @@
-# Data Storage Audit (v1.0.3)
+# Data Storage Audit (v1.0.4)
 
 ## Current Storage Locations
 
@@ -27,7 +27,7 @@ Because IndexedDB and `localStorage` live inside WebView2's browser profile fold
 - **Profile corruption or changing the app `identifier`** (`in.dipanjanbaidya.pharmacybills`) breaks access to existing IndexedDB data.
 - **No automatic file-level backups** exist on disk yet.
 
-## Interim Safeguard (v1.0.3)
+## Interim Safeguard (v1.0.4)
 
 Until the full migration to a local SQLite database in the OS app data directory (planned for **v1.1.0**):
 

@@ -161,4 +161,13 @@
   .no-print {
     display: none !important;
   }
+  [data-print-doc] img[data-print-logo] {
+    width: 10mm !important;
+    height: 10mm !important;
+    max-width: 10mm !important;
+    max-height: 10mm !important;
+    object-fit: contain !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

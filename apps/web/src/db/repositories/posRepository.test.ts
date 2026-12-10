@@ -8,9 +8,11 @@ import {
 import {
   computeOpeningClosingStockForDate,
   quickAddOrTallyStock,
+  recordStockAdjustment,
   saveInvoiceTransaction,
   saveItemAndOptionalBatch,
   savePurchaseEntry,
+  updateItemAndBatch,
 } from './posRepository';
 import { computeInvoice } from '@medpulse/shared';
 
@@ -256,5 +258,168 @@ describe('Dexie repository & FEFO rules', () => {
     const movs = await db.stockMovements.where('itemId').equals(newId).toArray();
     const totalUnits = movs.reduce((s, m) => s + m.qtyUnitsDelta, 0);
     expect(totalUnits).toBe(25 + 13);
+  });
+
+  it('adds 100 strips on creation, deducts automatically on billing, and supports manual adjustment & 0-batch edits', async () => {
+    const nowIso = new Date().toISOString();
+    const medId = 'item-100-strips';
+
+    await saveItemAndOptionalBatch(
+      {
+        id: medId,
+        pharmacyId: 'pharm-default-01',
+        name: 'Medicine X',
+        composition: 'Medicine X',
+        manufacturer: 'Cipla',
+        category: 'General',
+        hsnCode: '3004',
+        gstRateBps: 1200,
+        schedule: 'OTC',
+        packSize: 10,
+        packUnitLabel: 'Strip',
+        looseUnitLabel: 'Tab',
+        barcodes: [],
+        rackLocation: 'Rack A-1',
+        reorderLevelUnits: 20,
+        defaultDiscountBps: 0,
+        isRefrigerated: false,
+        isNonReturnable: false,
+        isActive: true,
+        updatedAt: nowIso,
+        updatedBy: 'Admin',
+      },
+      {
+        batchNo: '',
+        expiryDate: '2028-12-31',
+        qtyPacks: 100,
+        qtyLoose: 0,
+        ptrPaise: 5000,
+        mrpPaise: 7000,
+      }
+    );
+
+    const batches = await db.batches.where('itemId').equals(medId).toArray();
+    expect(batches).toHaveLength(1);
+    const batch = batches[0]!;
+
+    let movs = await db.stockMovements.where('batchId').equals(batch.id).toArray();
+    expect(movs.reduce((s, m) => s + m.qtyUnitsDelta, 0)).toBe(1000); // 100 strips * 10
+
+    // Bill 5 strips -> automatically deducts 50 tablets (950 remaining = 95 strips)
+    const settings = (await db.settings.get('default'))!;
+    const computed = computeInvoice({
+      discountMode: 'PER_ITEM',
+      flatDiscountValue: 0,
+      paymentMode: 'CASH',
+      lines: [
+        {
+          lineId: 'l-medx',
+          itemId: medId,
+          batchId: batch.id,
+          itemName: 'Medicine X',
+          schedule: 'OTC',
+          batchNo: batch.batchNo,
+          expiryDisplay: batch.expiryDisplay,
+          qtyUnits: 5,
+          packSize: 10,
+          isLoose: false,
+          unitMrpPaise: batch.mrpPaise,
+          ptrPerBaseUnitPaise: 500,
+          discountPctBps: 0,
+          gstRateBps: 1200,
+        },
+      ],
+    });
+
+    await saveInvoiceTransaction({
+      invoice: {
+        id: 'inv-medx-1',
+        pharmacyId: settings.pharmacyId,
+        counterId: settings.counterId,
+        createdAt: nowIso,
+        createdBy: settings.activeUser.name,
+        pharmacySnapshot: settings.profile,
+        customerName: 'Walk-in Customer',
+        customerPhone: '',
+        discountMode: 'PER_ITEM',
+        flatDiscountValue: 0,
+        isIgst: false,
+        paymentMode: 'CASH',
+        paymentSplit: computed.paymentSplit,
+        cashTenderedPaise: computed.netPayablePaise,
+        changeDuePaise: 0,
+        lines: computed.lines,
+        grossSubtotalPaise: computed.grossSubtotalPaise,
+        totalDiscountPaise: computed.totalDiscountPaise,
+        netTaxablePaise: computed.netTaxablePaise,
+        totalCgstPaise: computed.totalCgstPaise,
+        totalSgstPaise: computed.totalSgstPaise,
+        totalIgstPaise: computed.totalIgstPaise,
+        totalTaxPaise: computed.totalTaxPaise,
+        netBeforeRoundPaise: computed.netBeforeRoundPaise,
+        roundOffPaise: computed.roundOffPaise,
+        netPayablePaise: computed.netPayablePaise,
+        totalCogsPaise: computed.totalCogsPaise,
+        grossProfitPaise: computed.grossProfitPaise,
+        gstSlabs: computed.gstSlabs,
+        amountInWords: computed.amountInWords,
+        hasScheduleH: false,
+      },
+    });
+
+    movs = await db.stockMovements.where('batchId').equals(batch.id).toArray();
+    expect(movs.reduce((s, m) => s + m.qtyUnitsDelta, 0)).toBe(950);
+
+    // Manual adjustment: -50 tablets (damaged) -> 900 remaining
+    await recordStockAdjustment({
+      itemId: medId,
+      batchId: batch.id,
+      qtyUnitsDelta: -50,
+      reason: 'Damaged 5 strips',
+    });
+    movs = await db.stockMovements.where('batchId').equals(batch.id).toArray();
+    expect(movs.reduce((s, m) => s + m.qtyUnitsDelta, 0)).toBe(900);
+
+    // Zero-batch item: Edit Item & TALLY should both create initial batch seamlessly
+    const noBatchId = 'item-no-batch';
+    const noBatchItem = {
+      id: noBatchId,
+      pharmacyId: settings.pharmacyId,
+      name: 'Zero Batch Med',
+      composition: 'Zero Batch Med',
+      manufacturer: 'Generic',
+      category: 'General',
+      hsnCode: '3004',
+      gstRateBps: 1200,
+      schedule: 'OTC' as const,
+      packSize: 10,
+      packUnitLabel: 'Strip',
+      looseUnitLabel: 'Tab',
+      barcodes: [],
+      rackLocation: 'Rack A-1',
+      reorderLevelUnits: 10,
+      defaultDiscountBps: 0,
+      isRefrigerated: false,
+      isNonReturnable: false,
+      isActive: true,
+      updatedAt: nowIso,
+      updatedBy: 'Admin',
+    };
+    await saveItemAndOptionalBatch(noBatchItem);
+    await updateItemAndBatch({
+      item: noBatchItem,
+      batchEdit: {
+        batchId: '',
+        batchNo: 'ZB01',
+        expiryDate: '2028-06-30',
+        mrpPaise: 5000,
+        ptrPaise: 3500,
+        targetQtyBaseUnits: 200,
+      },
+    });
+    const createdBatches = await db.batches.where('itemId').equals(noBatchId).toArray();
+    expect(createdBatches).toHaveLength(1);
+    const zbMovs = await db.stockMovements.where('batchId').equals(createdBatches[0]!.id).toArray();
+    expect(zbMovs.reduce((s, m) => s + m.qtyUnitsDelta, 0)).toBe(200);
   });
 });

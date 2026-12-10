@@ -1,6 +1,6 @@
-# Pharmacy Bills v1.0.3
+# Pharmacy Bills v1.0.4
 
-**Author:** Dipanjan Baidya · **Version:** 1.0.3
+**Author:** Dipanjan Baidya · **Version:** 1.0.4
 
 Offline-first Indian retail pharmacy POS, GST billing engine, FEFO stock ledger, customer dues, expenses, analytics, multi-format print preview (`80 mm Thermal`, `A5 Landscape`, `A4 Portrait`), Tauri v2 (Rust) Windows installer with auto-updater (`tauri-plugin-updater`), and Neon PostgreSQL sync API.
 
@@ -22,7 +22,7 @@ Offline-first Indian retail pharmacy POS, GST billing engine, FEFO stock ledger,
 ## Quick Start (Fresh Empty Database)
 
 * Default Login: User ID `0000`, PIN/Password `0000` (or **Continue as Guest**).
-* Change default credentials anytime in **Settings (`F10`) → Users & Roles**.
+* Add users and change User IDs & Passwords anytime in **Settings (`F10`) → Authentications & Security**.
 * Fresh installs start with **zero** demo medicines, customers, or bills.
 
 ```bash
@@ -50,15 +50,15 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1
 ```
 
 Installer output:
-* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.3_x64_en-US.msi`
-* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.3_x64_en-US.msi.sig`
+* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.4_x64_en-US.msi`
+* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.4_x64_en-US.msi.sig`
 * `apps/web/src-tauri/target/release/pharmacy_bills.exe`
 
 ## Future App Updates (`tauri-plugin-updater`)
 
 * Public key is embedded in `apps/web/src-tauri/tauri.conf.json`.
 * Signing private key is stored locally at `apps/web/src-tauri/.tauri-updater.key` (git-ignored; keep secret!).
-* When releasing a new version (`1.0.3`), update `version` in `apps/web/src-tauri/tauri.conf.json`, run `npm run version:sync` to sync `Cargo.toml` and all `package.json` files, commit, and push a `vX.Y.Z` tag (or run `scripts/build-windows-installer.ps1` locally). GitHub Actions automatically builds and publishes `.msi`, `.msi.sig`, and `latest.json` to GitHub Releases.
+* When releasing a new version (`1.0.4`), update `version` in `apps/web/src-tauri/tauri.conf.json`, run `npm run version:sync` to sync `Cargo.toml` and all `package.json` files, commit, and push a `vX.Y.Z` tag (or run `scripts/build-windows-installer.ps1` locally). GitHub Actions automatically builds and publishes `.msi`, `.msi.sig`, and `latest.json` to GitHub Releases.
 
 ## Tests & Verification
 

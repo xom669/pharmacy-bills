@@ -379,6 +379,7 @@
         <span>Pharmacy Bills</span>
       </a>
       <nav class="nav-links">
+        <a href="#changelog">What's New (v1.0.4)</a>
         <a href="#guide">Pictured Guide</a>
         <a href="#shortcuts">Shortcuts</a>
         <a href="./Pharmacy_Bills_User_Guide.pdf" target="_blank" rel="noopener">User Guide PDF</a>
@@ -392,7 +393,7 @@
       <div>
         <div class="version-pill">
           <span class="dot"></span>
-          <span id="release-badge">Latest Release: v1.0.3 · Windows x64 MSI</span>
+          <span id="release-badge">Latest Release: v1.0.4 · Windows x64 MSI</span>
         </div>
         <h1>Pharmacy Bills</h1>
         <p class="lead">
@@ -402,7 +403,7 @@
           <a
             id="msi-download-btn"
             class="btn btn-white"
-            href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.3/Pharmacy.Bills_1.0.3_x64_en-US.msi"
+            href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.4/Pharmacy.Bills_1.0.4_x64_en-US.msi"
           >
             ⬇ Download Windows Installer (.msi)
           </a>
@@ -425,15 +426,15 @@
           </a>
         </div>
         <div class="creds-note">
-          Fresh install starts clean · Default Login: User ID <code>0000</code> / PIN <code>0000</code> or <strong>Guest Mode</strong> · Auto-updates enabled.
+          Fresh install starts clean · Default Login: User ID <code>0000</code> / PIN <code>0000</code> or <strong>Guest Mode</strong> · Auto-updates with pre-update backups.
         </div>
       </div>
 
       <div class="release-box">
-        <h2 id="box-title">Direct Release Downloads (v1.0.3)</h2>
+        <h2 id="box-title">Direct Release Downloads (v1.0.4)</h2>
         <div class="release-meta" id="box-meta">Click any file below to download directly from GitHub Releases.</div>
         <div class="asset-list" id="asset-list">
-          <a class="asset-item" href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.3/Pharmacy.Bills_1.0.3_x64_en-US.msi">
+          <a class="asset-item" href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.4/Pharmacy.Bills_1.0.4_x64_en-US.msi">
             <span>Windows Installer (.msi)</span>
             <span class="asset-tag">x64 Setup</span>
           </a>
@@ -441,15 +442,52 @@
             <span>Pictured Quick User Guide</span>
             <span class="asset-tag">4-Page PDF</span>
           </a>
-          <a class="asset-item" href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.3/latest.json" target="_blank" rel="noopener">
+          <a class="asset-item" href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.4/latest.json" target="_blank" rel="noopener">
             <span>Auto-Updater Manifest (latest.json)</span>
             <span class="asset-tag">JSON</span>
           </a>
-          <a class="asset-item" href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.3/Pharmacy.Bills_1.0.3_x64_en-US.msi.sig">
+          <a class="asset-item" href="https://github.com/xom669/pharmacy-bills/releases/download/v1.0.4/Pharmacy.Bills_1.0.4_x64_en-US.msi.sig">
             <span>Installer Signature (.msi.sig)</span>
             <span class="asset-tag">Minisign</span>
           </a>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="changelog" style="padding-bottom: 12px;">
+    <div class="container">
+      <h2 class="section-title">What's New &amp; Fixed in v1.0.4</h2>
+      <p class="section-sub">Key improvements, bug fixes, and store-owner tools included in the v1.0.4 release.</p>
+      <div class="guide-grid">
+        <article class="guide-card">
+          <div class="guide-body">
+            <span class="step-badge">Stock &amp; Billing Fix</span>
+            <h3>Opening Strips, Manual Adjustments &amp; Auto-Deduction</h3>
+            <p>Enter <strong>Opening Strips</strong> (e.g., 100 strips with quick <code>+10/+25/+50/+100</code> buttons) directly when creating a medicine, edit or adjust quantities even for zero-batch items, use the quick <strong>+ New Medicine</strong> shortcut inside Stock-In, and rely on automatic FEFO stock deduction on every bill with live POS availability.</p>
+          </div>
+        </article>
+        <article class="guide-card">
+          <div class="guide-body">
+            <span class="step-badge">Print &amp; Branding Fix</span>
+            <h3>1 cm × 1 cm Square Bill Logo &amp; Anytime Logo Editor</h3>
+            <p>Large uploaded pictures are now automatically scaled and locked into a compact <strong>1 cm × 1 cm (10 mm × 10 mm)</strong> square across <strong>80mm/58mm Thermal</strong>, <strong>A5</strong>, and <strong>A4</strong> receipts so printing never spans extra pages. Upload later, remove, or edit anytime with Zoom, Drag, Rotate, Shape, and Background tools in Settings.</p>
+          </div>
+        </article>
+        <article class="guide-card">
+          <div class="guide-body">
+            <span class="step-badge">Receipt Customization</span>
+            <h3>Bill Business Name Fonts &amp; Live Header Preview</h3>
+            <p>Customize your store name appearance on printed receipts in <strong>Settings → Pharmacy Profile</strong> with 7 built-in offline fonts (Modern Sans, Classic Serif, Executive Bold, Wide Clean, Receipt Mono, Editorial Serif, and Compact Bold) plus a live header preview.</p>
+          </div>
+        </article>
+        <article class="guide-card">
+          <div class="guide-body">
+            <span class="step-badge">Security &amp; Software Info</span>
+            <h3>Multi-User Authentications, Software Info &amp; Publisher Metadata</h3>
+            <p>New <strong>Settings → Authentications &amp; Security</strong> tab lets Owners add multiple staff accounts (Owner, Pharmacist, Cashier) and change User IDs &amp; Passwords for any user. Also replaces the technical About block with plain-language <strong>Software Info</strong> and sets <strong>Publisher: Dipanjan Baidya</strong> inside the Windows MSI.</p>
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -466,8 +504,8 @@
           </div>
           <div class="guide-body">
             <span class="step-badge">1. Sign In &amp; Setup</span>
-            <h3>Operator Login &amp; First-Time Setup</h3>
-            <p>Sign in offline using default User ID <code>0000</code> and PIN <code>0000</code>, Email, or <strong>Guest Mode</strong>. Press <kbd>F10</kbd> to set your Pharmacy Name, D.L. No, GSTIN, UPI ID, and new password.</p>
+            <h3>Operator Login &amp; Multi-User Security</h3>
+            <p>Sign in offline using default User ID <code>0000</code> and PIN <code>0000</code>, Email, or <strong>Guest Mode</strong>. Press <kbd>F10</kbd> to set your Pharmacy Name, font style, 1 cm × 1 cm bill logo, and manage staff User IDs &amp; Passwords under <strong>Authentications &amp; Security</strong>.</p>
           </div>
         </article>
 

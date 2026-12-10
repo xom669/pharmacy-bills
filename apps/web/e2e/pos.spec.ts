@@ -89,14 +89,61 @@ test.describe('Pharmacy Bills E2E', () => {
     await page.getByRole('button', { name: /Sign In with User ID/i }).click();
     await expect(page).toHaveURL(/\/settings$/);
 
-    // Verify About (Dipanjan Baidya) + Brand Logo + runtime Version + Theme toggle
-    await expect(page.getByText('About (Dipanjan Baidya)')).toBeVisible();
+    // Verify Software Info + Brand Logo + runtime Version + Logo Editor + Business Name Font + Theme toggle
+    await expect(page.getByRole('heading', { name: 'Software Info' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Pharmacy Bills Logo' }).first()).toBeVisible();
-    await expect(page.getByText(/Version \d+\.\d+\.\d+/)).toBeVisible();
+    await expect(page.getByText(/Version \d+\.\d+\.\d+/).first()).toBeVisible();
+
+    await page.getByLabel('Bill Business Name Font').selectOption('CLASSIC_SERIF');
+    await page.getByRole('button', { name: 'Default', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit Logo' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit & Resize Pharmacy Logo' })).toBeVisible();
+    await page.getByRole('button', { name: 'Wide (Banner)' }).click();
+    await page.getByRole('button', { name: 'Apply & Save Logo' }).click();
+    await expect(page.getByRole('dialog', { name: 'Edit & Resize Pharmacy Logo' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Remove Logo' }).click();
+    await expect(page.getByText('No Logo Set')).toBeVisible();
+
     await page.getByRole('button', { name: /Theme: Light \(Default\)/i }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
     await page.getByRole('button', { name: /Theme: Dark/i }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
+
+    // Verify Authentications & Security: add multiple users + change User ID & Password
+    await page.getByRole('tab', { name: 'Authentications & Security' }).click();
+    await expect(page.getByText('Default Login Credentials Active (0000 / 0000)')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add User' }).click();
+    await page.getByLabel('Full Name *', { exact: true }).fill('Priya Sharma');
+    await page.getByLabel('User ID *', { exact: true }).fill('PHARM01');
+    await page.getByLabel('Password / PIN *', { exact: true }).fill('pass1234');
+    await page.getByLabel('Confirm Password / PIN *', { exact: true }).fill('pass1234');
+    await page.getByRole('button', { name: 'Create User' }).click();
+    await expect(page.getByText('User ID: PHARM01')).toBeVisible();
+
+    // Update PHARM01 User ID & Password and Admin 0000 -> OWNER1
+    await page.getByRole('button', { name: 'Edit ID & Password' }).nth(1).click();
+    await page.getByLabel('User ID *', { exact: true }).fill('PHARM02');
+    await page.getByLabel('New Password / PIN (leave blank to keep current)', { exact: true }).fill('pharm999');
+    await page.getByLabel('Confirm New Password / PIN', { exact: true }).fill('pharm999');
+    await page.getByRole('button', { name: 'Save User Credentials' }).click();
+    await expect(page.getByText('User ID: PHARM02')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Change Default 0000 ID & Password' }).click();
+    await page.getByLabel('User ID *', { exact: true }).fill('OWNER1');
+    await page.getByLabel('New Password / PIN (leave blank to keep current)', { exact: true }).fill('owner999');
+    await page.getByLabel('Confirm New Password / PIN', { exact: true }).fill('owner999');
+    await page.getByRole('button', { name: 'Save User Credentials' }).click();
+    await expect(page.getByText('User ID: OWNER1')).toBeVisible();
+
+    // Sign out and verify logging in as newly created & updated PHARM02 works
+    await page.getByRole('button', { name: 'Sign Out' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByLabel('Operator User ID').fill('PHARM02');
+    await page.getByLabel('PIN / Password').fill('pharm999');
+    await page.getByRole('button', { name: /Sign In with User ID/i }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByText('Priya Sharma').first()).toBeVisible();
 
     // Verify fresh Stock is 0 items
     await page.keyboard.press('F3');
@@ -135,12 +182,24 @@ test.describe('Pharmacy Bills E2E', () => {
     await page.getByRole('button', { name: 'Delete Customer' }).last().click();
     await expect(page.getByText('E2E Test Customer')).toHaveCount(0);
 
-    // Add, Stock-In, Edit MRP/Qty, Out-of-Stock, and Delete in Items / Stock
+    // Add medicine with 100 Opening Strips -> verify 1000 Tabs / 100 Strips
     await page.keyboard.press('F3');
     await page.getByRole('button', { name: 'New Item' }).click();
+    await page.getByLabel('Medicine Name *').fill('Medicine X 100');
+    await page.getByLabel('Manufacturer').fill('Cipla');
+    await page.getByLabel(/Opening Strips/i).fill('100');
+    await page.getByRole('button', { name: 'Save Medicine' }).click();
+    await expect(page.getByText('1000 Tabs').first()).toBeVisible();
+    await expect(page.getByText('100 Strips').first()).toBeVisible();
+    await page.getByText('Medicine X 100', { exact: true }).first().click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete Permanently' }).click();
+
+    // Add, Stock-In, Edit MRP/Qty, Out-of-Stock, and Delete in Items / Stock
+    await page.getByRole('button', { name: 'New Item' }).click();
     await page.getByLabel('Medicine Name *').fill('Dolo 650 Test');
-    await page.getByLabel('Salt / Composition *').fill('Paracetamol 650mg');
-    await page.getByLabel('Manufacturer *').fill('Micro Labs');
+    await page.getByLabel(/Salt \/ Composition/i).fill('Paracetamol 650mg');
+    await page.getByLabel('Manufacturer').fill('Micro Labs');
     await page.getByRole('button', { name: 'Save Medicine' }).click();
     await expect(page.getByRole('table').getByText('Dolo 650 Test', { exact: true })).toBeVisible();
 
@@ -199,6 +258,41 @@ test.describe('Pharmacy Bills E2E', () => {
     await signInDefault(page);
     await seedGoldenItemsViaIndexedDB(page);
 
+    // Inject an oversized 1200x900 logo picture into IndexedDB settings to prove bills keep it inside ~1cm x 1cm
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 900;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(0, 0, 1200, 900);
+      }
+      const hugeLogoDataUrl = c.toDataURL('image/png');
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('medpulse_pos_db');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['settings'], 'readwrite');
+          const store = tx.objectStore('settings');
+          const getReq = store.get('default');
+          getReq.onsuccess = () => {
+            const s = getReq.result;
+            if (s) {
+              s.profile.logoDataUrl = hugeLogoDataUrl;
+              store.put(s);
+            }
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      });
+    });
+    await page.reload();
+
     await page.getByPlaceholder('Walk-in Customer or // for Customer #').fill('Rajesh Patel');
     await page.getByPlaceholder('Dr. Name or // for Generic').fill('Dr. A. Verma, MBBS');
 
@@ -227,12 +321,24 @@ test.describe('Pharmacy Bills E2E', () => {
     await page.keyboard.press('F8');
     await expect(page.getByRole('dialog', { name: 'Print Preview' })).toBeVisible();
     await expect(page.locator('[data-print-doc="thermal"]')).toContainText('₹1,312.00');
+    const thermalLogoBox = await page.locator('[data-print-logo="thermal"]').boundingBox();
+    expect(thermalLogoBox).not.toBeNull();
+    expect(thermalLogoBox!.width).toBeLessThanOrEqual(45);
+    expect(thermalLogoBox!.height).toBeLessThanOrEqual(45);
 
     await page.keyboard.press('2');
     await expect(page.locator('[data-print-doc="a5"]')).toContainText('₹1,312.00');
+    const a5LogoBox = await page.locator('[data-print-logo="a5"]').boundingBox();
+    expect(a5LogoBox).not.toBeNull();
+    expect(a5LogoBox!.width).toBeLessThanOrEqual(45);
+    expect(a5LogoBox!.height).toBeLessThanOrEqual(45);
 
     await page.keyboard.press('3');
     await expect(page.locator('[data-print-doc="a4"]')).toContainText('₹1,312.00');
+    const a4LogoBox = await page.locator('[data-print-logo="a4"]').boundingBox();
+    expect(a4LogoBox).not.toBeNull();
+    expect(a4LogoBox!.width).toBeLessThanOrEqual(45);
+    expect(a4LogoBox!.height).toBeLessThanOrEqual(45);
 
     await page.keyboard.press('Escape');
     expect(externalRequests).toEqual([]);
@@ -241,6 +347,41 @@ test.describe('Pharmacy Bills E2E', () => {
   test('blocks expired batches and enforces Schedule-H validation', async ({ page }) => {
     await signInDefault(page);
     await seedGoldenItemsViaIndexedDB(page);
+
+    // Inject an oversized 1200x900 logo picture into IndexedDB settings to prove bills keep it inside ~1cm x 1cm
+    await page.evaluate(async () => {
+      const c = document.createElement('canvas');
+      c.width = 1200;
+      c.height = 900;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(0, 0, 1200, 900);
+      }
+      const hugeLogoDataUrl = c.toDataURL('image/png');
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('medpulse_pos_db');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['settings'], 'readwrite');
+          const store = tx.objectStore('settings');
+          const getReq = store.get('default');
+          getReq.onsuccess = () => {
+            const s = getReq.result;
+            if (s) {
+              s.profile.logoDataUrl = hugeLogoDataUrl;
+              store.put(s);
+            }
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      });
+    });
+    await page.reload();
 
     await page.keyboard.press('F2');
     await page.getByTestId('pos-scan-input').fill('Azithral');

@@ -1,20 +1,29 @@
 import React, { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  CheckCircle2,
   Database,
   Download,
-  Globe,
   Info,
+  Pencil,
   Printer,
   RefreshCw,
+  RotateCcw,
   Save,
   ScanBarcode,
-  Shield,
   Store,
+  Trash2,
   Upload,
 } from 'lucide-react';
-import type { PharmacySettings, PrintFormat, UserRole } from '@medpulse/shared';
+import {
+  PHARMACY_NAME_FONTS,
+  resolvePharmacyNameFontFamily,
+  type PharmacyNameFont,
+  type PharmacySettings,
+  type PrintFormat,
+} from '@medpulse/shared';
 import { db } from '../../db/dexie';
+import { DEFAULT_LOGO_SVG } from '../../db/defaults';
 import { updateSettings } from '../../db/repositories/posRepository';
 import {
   getConfiguredApiBaseUrl,
@@ -32,8 +41,11 @@ import { isTauriDesktop } from '../../utils/appVersion';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { BrandLogo, Button, Input, StatusBadge, Tabs } from '../../components/ui';
+import { LogoEditorModal } from '../../components/settings/LogoEditorModal';
+import { SecurityUsersPanel } from '../../components/settings/SecurityUsersPanel';
+import { readFileAsDataUrl } from '../../utils/logoImage';
 
-type SettingsTab = 'PHARMACY' | 'BILLING' | 'PRINTERS' | 'ROLES' | 'BACKUP';
+type SettingsTab = 'PHARMACY' | 'BILLING' | 'PRINTERS' | 'SECURITY' | 'BACKUP';
 
 interface SettingsPageProps {
   settings: PharmacySettings;
@@ -55,38 +67,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [scannerTest, setScannerTest] = useState('');
   const [apiUrl, setApiUrl] = useState(() => getConfiguredApiBaseUrl());
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
-
-  const [editingSocials, setEditingSocials] = useState(false);
-  const [socials, setSocials] = useState<{
-    github: string;
-    linkedin: string;
-    twitter: string;
-    instagram: string;
-    email: string;
-  }>(() => {
-    if (typeof window === 'undefined') {
-      return { github: '', linkedin: '', twitter: '', instagram: '', email: '' };
-    }
-    try {
-      const raw = window.localStorage.getItem('pharmacy_bills_author_socials');
-      if (raw) return JSON.parse(raw);
-    } catch {
-      // ignore
-    }
-    return { github: '', linkedin: '', twitter: '', instagram: '', email: '' };
-  });
-
-  // Editable credentials for the active signed-in operator
-  const currentUserObj =
-    draft.users.find((u) => u.id === draft.activeUser.id) ?? draft.users[0];
-  const [credUserCode, setCredUserCode] = useState(
-    currentUserObj?.userCode ?? '0000'
-  );
-  const [credEmail, setCredEmail] = useState(
-    currentUserObj?.email ?? 'admin@medpulse.in'
-  );
-  const [credName, setCredName] = useState(currentUserObj?.name ?? '');
-  const [credPin, setCredPin] = useState(currentUserObj?.pin ?? '0000');
+  const [logoEditorSrc, setLogoEditorSrc] = useState<string | null>(null);
 
   const conflicts =
     useLiveQuery(() => db.syncConflicts.orderBy('resolvedAt').reverse().toArray(), []) ?? [];
@@ -96,19 +77,44 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     pushToast({ kind: 'success', title: 'Settings saved locally and queued for sync' });
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setDraft({
-          ...draft,
-          profile: { ...draft.profile, logoDataUrl: reader.result },
-        });
-      }
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setLogoEditorSrc(dataUrl);
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Logo upload failed',
+        description: err instanceof Error ? err.message : 'Unable to load image file',
+      });
+    }
+    e.target.value = '';
+  };
+
+  const handleApplyEditedLogo = async (logoDataUrl: string) => {
+    const nextDraft: PharmacySettings = {
+      ...draft,
+      profile: { ...draft.profile, logoDataUrl },
     };
-    reader.readAsDataURL(file);
+    setDraft(nextDraft);
+    await updateSettings(nextDraft);
+    pushToast({
+      kind: 'success',
+      title: 'Pharmacy logo updated',
+      description: 'Automatically resized for 80mm thermal, A5, and A4 bills.',
+    });
+  };
+
+  const handleSetLogoImmediate = async (logoDataUrl: string, toastTitle: string) => {
+    const nextDraft: PharmacySettings = {
+      ...draft,
+      profile: { ...draft.profile, logoDataUrl },
+    };
+    setDraft(nextDraft);
+    await updateSettings(nextDraft);
+    pushToast({ kind: 'success', title: toastTitle });
   };
 
   const handleExportFullBackup = async () => {
@@ -173,7 +179,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div>
           <h1 className="text-xl font-bold text-on-surface">Settings & Hardware</h1>
           <p className="text-xs text-on-surface-variant">
-            Store profile, GST slabs, printers, user roles, barcode test, and backups
+            Store profile, GST slabs, printers, authentications &amp; security, barcode test, and backups
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -201,31 +207,90 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           { id: 'PHARMACY', label: 'Pharmacy Profile' },
           { id: 'BILLING', label: 'Billing & GST' },
           { id: 'PRINTERS', label: 'Printers & Kiosk' },
-          { id: 'ROLES', label: 'Users & Roles' },
+          { id: 'SECURITY', label: 'Authentications & Security' },
           { id: 'BACKUP', label: 'Backup, Scanner & Sync' },
         ]}
       />
 
       {tab === 'PHARMACY' && (
         <div className="elevation-1 rounded-xl p-4 space-y-4">
-          <div className="flex items-center gap-4">
-            {draft.profile.logoDataUrl && (
-              <img
-                src={draft.profile.logoDataUrl}
-                alt="Pharmacy Logo"
-                className="w-14 h-14 rounded-lg border border-slate-200 object-contain bg-white p-1"
-              />
-            )}
-            <label className="inline-flex items-center gap-2 h-10 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer">
-              <Store className="w-4 h-4 text-primary" />
-              <span>Upload Pharmacy Logo</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleLogoUpload}
-              />
-            </label>
+          {/* Pharmacy Logo Upload + Editor */}
+          <div className="p-3.5 rounded-xl bg-surface-container-low border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              {draft.profile.logoDataUrl ? (
+                <img
+                  src={draft.profile.logoDataUrl}
+                  alt="Pharmacy Logo"
+                  className="h-14 max-w-[120px] w-auto rounded-lg border border-slate-200 object-contain bg-white p-1.5"
+                />
+              ) : (
+                <div className="h-14 w-24 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] text-on-surface-variant text-center px-2">
+                  No Logo Set
+                </div>
+              )}
+              <div>
+                <div className="text-xs font-bold text-on-surface">
+                  Pharmacy Bill Logo (Optional — Upload or Edit Anytime)
+                </div>
+                <p className="text-[11px] text-on-surface-variant mt-0.5 max-w-md">
+                  Even large pictures are automatically resized into a compact 1 cm × 1 cm square on 80mm thermal rolls, A5, and A4 sheets so printing never spans extra pages.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-on-surface cursor-pointer">
+                <Store className="w-3.5 h-3.5 text-primary" />
+                <span>{draft.profile.logoDataUrl ? 'Change Picture' : 'Upload Logo'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleLogoUpload}
+                />
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={!draft.profile.logoDataUrl}
+                icon={<Pencil className="w-3.5 h-3.5" />}
+                onClick={() => {
+                  if (draft.profile.logoDataUrl) {
+                    setLogoEditorSrc(draft.profile.logoDataUrl);
+                  }
+                }}
+              >
+                Edit Logo
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                icon={<RotateCcw className="w-3.5 h-3.5" />}
+                onClick={() =>
+                  void handleSetLogoImmediate(
+                    DEFAULT_LOGO_SVG,
+                    'Default brand logo applied'
+                  )
+                }
+              >
+                Default
+              </Button>
+              {draft.profile.logoDataUrl && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger"
+                  icon={<Trash2 className="w-3.5 h-3.5" />}
+                  onClick={() =>
+                    void handleSetLogoImmediate('', 'Pharmacy logo removed')
+                  }
+                >
+                  Remove Logo
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -236,6 +301,59 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 setDraft({ ...draft, profile: { ...draft.profile, name: e.target.value } })
               }
             />
+            <div>
+              <label
+                htmlFor="pharmacy-name-font"
+                className="block text-xs font-semibold text-on-surface-variant mb-1"
+              >
+                Bill Business Name Font
+              </label>
+              <select
+                id="pharmacy-name-font"
+                value={draft.profile.nameFontFamily ?? 'MODERN_SANS'}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    profile: {
+                      ...draft.profile,
+                      nameFontFamily: e.target.value as PharmacyNameFont,
+                    },
+                  })
+                }
+                className="w-full h-10 rounded border border-slate-300 bg-white px-2.5 text-sm"
+              >
+                {PHARMACY_NAME_FONTS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="md:col-span-2 rounded-lg border border-slate-200 bg-white p-3 flex items-center gap-3">
+              {draft.profile.logoDataUrl && (
+                <img
+                  src={draft.profile.logoDataUrl}
+                  alt="Bill Header Preview Logo"
+                  style={{ maxWidth: '72px', maxHeight: '42px', width: 'auto', height: 'auto' }}
+                  className="object-contain shrink-0"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  Live Bill Header Preview
+                </div>
+                <div
+                  className="text-lg font-bold text-slate-900 truncate"
+                  style={{ fontFamily: resolvePharmacyNameFontFamily(draft.profile.nameFontFamily) }}
+                >
+                  {draft.profile.name || 'Your Pharmacy Name'}
+                </div>
+                <div className="text-[11px] text-slate-600 truncate">
+                  {draft.profile.address || 'Store address'} ·{' '}
+                  {draft.profile.dlNo ? `DL: ${draft.profile.dlNo}` : 'DL No'}
+                </div>
+              </div>
+            </div>
             <Input
               label="Phone"
               value={draft.profile.phone}
@@ -522,154 +640,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       )}
 
-      {tab === 'ROLES' && (
-        <div className="elevation-1 rounded-xl p-4 space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {(['OWNER', 'PHARMACIST', 'CASHIER'] as UserRole[]).map((role) => (
-              <Input
-                key={role}
-                label={`${role} Max Discount Cap (%)`}
-                type="number"
-                min={0}
-                max={100}
-                value={draft.roleDiscountCapsBps[role] / 100}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    roleDiscountCapsBps: {
-                      ...draft.roleDiscountCapsBps,
-                      [role]: Math.round(Number(e.target.value) * 100),
-                    },
-                  })
-                }
-              />
-            ))}
-          </div>
-
-          <div>
-            <div className="text-xs font-bold uppercase text-on-surface-variant mb-2">
-              Switch Active Operator
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {draft.users.map((u) => {
-                const isActive = draft.activeUser.id === u.id;
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() =>
-                      setDraft({
-                        ...draft,
-                        activeUser: { id: u.id, name: u.name, role: u.role },
-                      })
-                    }
-                    className={`p-3 rounded-lg border text-left transition-colors ${
-                      isActive
-                        ? 'bg-[#F0FDFA] border-primary'
-                        : 'bg-white border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold">{u.name}</span>
-                      <Shield className="w-4 h-4 text-primary" />
-                    </div>
-                    <div className="text-xs font-mono text-on-surface-variant mt-1">
-                      Role: {u.role} · Cap {draft.roleDiscountCapsBps[u.role] / 100}%
-                    </div>
-                    <div className="text-[11px] font-mono text-slate-500 mt-1 truncate">
-                      ID: {u.userCode ?? u.id} · {u.email ?? 'No email'}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {!authSession?.isGuest && currentUserObj && (
-            <div className="border-t border-slate-200 pt-4 space-y-3">
-              <div>
-                <div className="text-sm font-bold text-on-surface">
-                  Change Active Operator User ID, Email & Password / PIN
-                </div>
-                <p className="text-xs text-on-surface-variant">
-                  Update credentials for <strong>{currentUserObj.name}</strong> (e.g., replace default 0000 / 0000).
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                <Input
-                  label="Display Name"
-                  value={credName}
-                  onChange={(e) => setCredName(e.target.value)}
-                />
-                <Input
-                  label="User ID"
-                  value={credUserCode}
-                  onChange={(e) => setCredUserCode(e.target.value.toUpperCase())}
-                  className="font-mono"
-                />
-                <Input
-                  label="Email"
-                  type="email"
-                  value={credEmail}
-                  onChange={(e) => setCredEmail(e.target.value)}
-                />
-                <Input
-                  label="New PIN / Password"
-                  value={credPin}
-                  onChange={(e) => setCredPin(e.target.value)}
-                  className="font-mono"
-                />
-              </div>
-              <div className="flex justify-end">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={async () => {
-                    if (!credUserCode.trim() || !credPin.trim() || !credName.trim()) {
-                      pushToast({
-                        kind: 'error',
-                        title: 'User ID, Name, and PIN cannot be empty',
-                      });
-                      return;
-                    }
-                    const nextUsers = draft.users.map((u) =>
-                      u.id === currentUserObj.id
-                        ? {
-                            ...u,
-                            name: credName.trim(),
-                            userCode: credUserCode.trim(),
-                            email: credEmail.trim(),
-                            pin: credPin.trim(),
-                          }
-                        : u
-                    );
-                    const nextDraft: PharmacySettings = {
-                      ...draft,
-                      users: nextUsers,
-                      activeUser: {
-                        ...draft.activeUser,
-                        name: credName.trim(),
-                      },
-                    };
-                    setDraft(nextDraft);
-                    await updateSettings(nextDraft);
-                    updateSessionCredentials({
-                      userCode: credUserCode.trim(),
-                      email: credEmail.trim(),
-                      name: credName.trim(),
-                    });
-                    pushToast({
-                      kind: 'success',
-                      title: 'Operator User ID & Password updated',
-                    });
-                  }}
-                >
-                  Update Credentials
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+      {tab === 'SECURITY' && (
+        <SecurityUsersPanel
+          draft={draft}
+          authSession={authSession}
+          onDraftChange={setDraft}
+          onPersistSettings={async (nextDraft, toastTitle) => {
+            setDraft(nextDraft);
+            await updateSettings(nextDraft);
+            pushToast({ kind: 'success', title: toastTitle });
+          }}
+          onSyncSessionCredentials={updateSessionCredentials}
+          onNotifyError={(title, description) =>
+            pushToast({ kind: 'error', title, description })
+          }
+        />
       )}
 
       {tab === 'BACKUP' && (
@@ -800,20 +785,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       )}
 
-      {/* About Section — Always at the very bottom of Hardware & Settings */}
+      {/* Software Info Section — Always at the bottom of Hardware & Settings */}
       <section
-        aria-label="About Pharmacy Bills"
-        className="elevation-1 rounded-xl p-4 space-y-3 border-t-2 border-t-primary"
+        aria-label="Software Info"
+        className="elevation-1 rounded-xl p-5 space-y-4 border-t-2 border-t-primary"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <BrandLogo size={42} />
             <div>
               <h2 className="text-base font-bold text-on-surface">
-                About (Dipanjan Baidya)
+                Software Info
               </h2>
               <p className="text-xs font-mono text-primary font-semibold mt-0.5">
-                Pharmacy Bills · Version {appVersion}
+                Pharmacy Bills · Version {appVersion} · Offline-First Pharmacy POS Suite
               </p>
             </div>
           </div>
@@ -873,14 +858,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     ? 'Installing…'
                     : 'Check for Updates'}
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<Globe className="w-3.5 h-3.5" />}
-              onClick={() => setEditingSocials((v) => !v)}
-            >
-              {editingSocials ? 'Close Socials Editor' : 'Edit Social IDs'}
-            </Button>
           </div>
         </div>
 
@@ -902,86 +879,68 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         )}
 
         <p className="text-xs text-on-surface-variant leading-relaxed">
-          <strong>Pharmacy Bills v{appVersion}</strong> is an offline-first retail pharmacy billing (POS), batch/FEFO stock ledger, customer dues, expenses, GST analytics, and multi-format print system (80 mm Thermal, A5 Landscape, A4 Portrait) engineered with React, TypeScript, Rust/Tauri desktop packaging, and Neon PostgreSQL sync readiness.
+          <strong>Pharmacy Bills</strong> is a complete billing, inventory, and store-management application designed specifically for retail pharmacies, chemist shops, and medical stores. It works smoothly at the counter even without an internet connection, keeping your medicines, bills, customer balances, and daily reports stored safely on your computer.
         </p>
 
-        {editingSocials ? (
-          <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-              <Input
-                label="GitHub User ID"
-                placeholder="@your-github"
-                value={socials.github}
-                onChange={(e) => setSocials({ ...socials, github: e.target.value })}
-                className="font-mono text-xs"
-              />
-              <Input
-                label="LinkedIn User ID"
-                placeholder="in/your-linkedin"
-                value={socials.linkedin}
-                onChange={(e) => setSocials({ ...socials, linkedin: e.target.value })}
-                className="font-mono text-xs"
-              />
-              <Input
-                label="X / Twitter User ID"
-                placeholder="@your-handle"
-                value={socials.twitter}
-                onChange={(e) => setSocials({ ...socials, twitter: e.target.value })}
-                className="font-mono text-xs"
-              />
-              <Input
-                label="Instagram User ID"
-                placeholder="@your-instagram"
-                value={socials.instagram}
-                onChange={(e) => setSocials({ ...socials, instagram: e.target.value })}
-                className="font-mono text-xs"
-              />
-              <Input
-                label="Contact Email"
-                type="email"
-                placeholder="you@example.com"
-                value={socials.email}
-                onChange={(e) => setSocials({ ...socials, email: e.target.value })}
-                className="font-mono text-xs"
-              />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-1">
+            <div className="font-bold text-on-surface flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>Counter Billing & Printing</span>
             </div>
-            <div className="flex justify-end">
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  window.localStorage.setItem(
-                    'pharmacy_bills_author_socials',
-                    JSON.stringify(socials)
-                  );
-                  setEditingSocials(false);
-                  pushToast({ kind: 'success', title: 'Developer social IDs saved' });
-                }}
-              >
-                Save Social IDs
-              </Button>
+            <p className="text-[11px] text-on-surface-variant leading-relaxed">
+              Keyboard-first POS (<span className="font-mono">F1–F10</span>), barcode scanner support, strip + loose tablet billing, per-item or flat discounts, UPI QR codes, and instant receipts for <strong>80mm/58mm Thermal Rolls</strong>, <strong>A5</strong>, and <strong>A4</strong> printers with custom business logo &amp; font styling.
+            </p>
+          </div>
+
+          <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-1">
+            <div className="font-bold text-on-surface flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>Batch, Expiry &amp; Stock Control</span>
             </div>
+            <p className="text-[11px] text-on-surface-variant leading-relaxed">
+              Automatic stock deduction on every sale, FEFO (nearest-expiry first) batch selection, near-expiry and low-stock alerts, wholesaler purchase stock-in, opening stock setup, and quick manual stock tally adjustments.
+            </p>
           </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-            <span className="font-semibold text-on-surface-variant">Socials:</span>
-            {[
-              { label: 'GitHub', val: socials.github },
-              { label: 'LinkedIn', val: socials.linkedin },
-              { label: 'X / Twitter', val: socials.twitter },
-              { label: 'Instagram', val: socials.instagram },
-              { label: 'Email', val: socials.email },
-            ].map((s) => (
-              <span
-                key={s.label}
-                className="px-2 py-1 rounded bg-surface-container-low border border-slate-200 font-mono text-[11px] text-on-surface"
-              >
-                <strong>{s.label}:</strong> {s.val.trim() || 'Not set'}
-              </span>
-            ))}
+
+          <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-1">
+            <div className="font-bold text-on-surface flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>Dues, GST &amp; Data Safety</span>
+            </div>
+            <p className="text-[11px] text-on-surface-variant leading-relaxed">
+              Tracks customer credit (udhari) payments, store expenses, Schedule-H/H1 compliance registers, GST tax summaries, full JSON export/restore backups, and automatic safety backups before every software update.
+            </p>
           </div>
-        )}
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+          <div className="px-2.5 py-2 rounded-lg bg-surface-container-low border border-slate-200">
+            <div className="text-on-surface-variant">Software</div>
+            <div className="font-semibold text-on-surface">Pharmacy Bills</div>
+          </div>
+          <div className="px-2.5 py-2 rounded-lg bg-surface-container-low border border-slate-200">
+            <div className="text-on-surface-variant">Installed Version</div>
+            <div className="font-mono font-semibold text-on-surface">Version {appVersion}</div>
+          </div>
+          <div className="px-2.5 py-2 rounded-lg bg-surface-container-low border border-slate-200">
+            <div className="text-on-surface-variant">Publisher</div>
+            <div className="font-semibold text-on-surface">Dipanjan Baidya</div>
+          </div>
+          <div className="px-2.5 py-2 rounded-lg bg-surface-container-low border border-slate-200">
+            <div className="text-on-surface-variant">Operation Mode</div>
+            <div className="font-semibold text-on-surface">Offline-First &amp; Sync Ready</div>
+          </div>
+        </div>
       </section>
+
+      <LogoEditorModal
+        open={Boolean(logoEditorSrc)}
+        initialSrc={logoEditorSrc ?? ''}
+        pharmacyName={draft.profile.name}
+        onSave={handleApplyEditedLogo}
+        onClose={() => setLogoEditorSrc(null)}
+      />
     </div>
   );
 };

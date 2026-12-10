@@ -10,6 +10,15 @@ export type UserRole = 'OWNER' | 'PHARMACIST' | 'CASHIER';
 
 export type PrintFormat = 'THERMAL_80' | 'A5_LANDSCAPE' | 'A4_PORTRAIT';
 
+export type PharmacyNameFont =
+  | 'MODERN_SANS'
+  | 'CLASSIC_SERIF'
+  | 'EXECUTIVE_SANS'
+  | 'WIDE_CLEAN'
+  | 'MONO_RECEIPT'
+  | 'BOOK_SERIF'
+  | 'COMPACT_DISPLAY';
+
 export type StockMovementType =
   | 'OPENING'
   | 'PURCHASE'
@@ -111,6 +120,7 @@ export interface PaymentSplit {
 
 export interface PharmacyProfileSnapshot {
   name: string;
+  nameFontFamily?: PharmacyNameFont;
   address: string;
   phone: string;
   dlNo: string;

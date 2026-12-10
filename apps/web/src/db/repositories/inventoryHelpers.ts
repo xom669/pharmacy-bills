@@ -71,7 +71,12 @@ export function sortBatchesFEFO(
     const aUsable = a.expiryStatus !== 'EXPIRED' && a.qtyOnHandBaseUnits > 0 ? 0 : 1;
     const bUsable = b.expiryStatus !== 'EXPIRED' && b.qtyOnHandBaseUnits > 0 ? 0 : 1;
     if (aUsable !== bUsable) return aUsable - bUsable;
-    return a.expiryDate.localeCompare(b.expiryDate);
+    return (
+      a.expiryDate.localeCompare(b.expiryDate) ||
+      a.purchaseDate.localeCompare(b.purchaseDate) ||
+      a.batchNo.localeCompare(b.batchNo) ||
+      a.id.localeCompare(b.id)
+    );
   });
 }
 

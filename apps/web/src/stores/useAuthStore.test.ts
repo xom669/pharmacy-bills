@@ -76,4 +76,57 @@ describe('useAuthStore (Fresh 0000/0000, Email, User ID & Guest)', () => {
       })
     ).rejects.toThrow(/No active operator/);
   });
+
+  it('supports multiple users, updating User IDs & passwords, and rejecting disabled accounts', async () => {
+    const settings = (await db.settings.get('default'))!;
+    settings.users = [
+      {
+        ...settings.users[0]!,
+        userCode: 'OWNER01',
+        pin: 'ownerpass',
+      },
+      {
+        id: 'usr-pharm-1',
+        userCode: 'PHARM01',
+        email: 'pharm1@pharmacybills.in',
+        name: 'Priya Pharmacist',
+        role: 'PHARMACIST',
+        pin: 'pharm123',
+        isActive: true,
+      },
+      {
+        id: 'usr-cash-disabled',
+        userCode: 'CASH02',
+        name: 'Inactive Cashier',
+        role: 'CASHIER',
+        pin: 'cash1234',
+        isActive: false,
+      },
+    ];
+    await db.settings.put(settings);
+
+    const ownerSession = await useAuthStore.getState().loginWithCredentials({
+      method: 'USER_ID',
+      identifier: 'owner01',
+      secret: 'ownerpass',
+    });
+    expect(ownerSession.userCode).toBe('OWNER01');
+    expect(ownerSession.role).toBe('OWNER');
+
+    const pharmSession = await useAuthStore.getState().loginWithCredentials({
+      method: 'USER_ID',
+      identifier: 'PHARM01',
+      secret: 'pharm123',
+    });
+    expect(pharmSession.userCode).toBe('PHARM01');
+    expect(pharmSession.role).toBe('PHARMACIST');
+
+    await expect(
+      useAuthStore.getState().loginWithCredentials({
+        method: 'USER_ID',
+        identifier: 'CASH02',
+        secret: 'cash1234',
+      })
+    ).rejects.toThrow(/disabled/);
+  });
 });

@@ -14,10 +14,10 @@ export const expenseCategorySchema = z.enum([
 
 export const itemFormSchema = z.object({
   name: z.string().trim().min(2, 'Medicine name is required'),
-  composition: z.string().trim().min(2, 'Salt/composition is required'),
-  manufacturer: z.string().trim().min(1, 'Manufacturer is required'),
+  composition: z.string().trim().default(''),
+  manufacturer: z.string().trim().default('Generic'),
   category: z.string().trim().default('General'),
-  hsnCode: z.string().trim().min(4).max(8).default('3004'),
+  hsnCode: z.string().trim().default('3004'),
   gstRateBps: z.number().int().min(0).max(2800),
   schedule: drugScheduleSchema,
   packSize: z.number().int().min(1).max(1000),

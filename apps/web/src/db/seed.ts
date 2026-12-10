@@ -204,7 +204,7 @@ export async function ensureDatabaseSeeded(): Promise<void> {
   if (!existingSettings) {
     await db.settings.put(defaultSettings);
   } else if (
-    !existingSettings.profile.logoDataUrl ||
+    existingSettings.profile.logoDataUrl === undefined ||
     existingSettings.profile.logoDataUrl === LEGACY_TEAL_LOGO_SVG
   ) {
     await db.settings.put({

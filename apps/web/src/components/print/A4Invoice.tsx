@@ -1,6 +1,10 @@
 import React from 'react';
-import type { InvoiceViewModel, PrintFormatOptions } from '@medpulse/shared';
-import { BrandLogo } from '../ui/BrandLogo';
+import {
+  resolvePharmacyNameFontFamily,
+  type InvoiceViewModel,
+  type PrintFormatOptions,
+} from '@medpulse/shared';
+import { PrintBillLogo } from './PrintBillLogo';
 import { paginateLines } from './A5Invoice';
 
 interface A4InvoiceProps {
@@ -55,20 +59,16 @@ export const A4Invoice: React.FC<A4InvoiceProps> = ({ vm, options, qrDataUrl }) 
               </div>
 
               {/* Pharmacy Block & Invoice Meta */}
-              <div className="grid grid-cols-12 border border-slate-400 mb-2">
-                <div className="col-span-7 p-2 border-r border-slate-400 flex items-start gap-2.5">
-                  {options.showLogo &&
-                    (vm.pharmacy.logoDataUrl ? (
-                      <img
-                        src={vm.pharmacy.logoDataUrl}
-                        alt="Pharmacy Logo"
-                        className="w-11 h-11 object-contain shrink-0"
-                      />
-                    ) : (
-                      <BrandLogo size={44} />
-                    ))}
-                  <div>
-                    <div className="text-base font-bold text-slate-900 uppercase leading-tight">
+              <div className="grid grid-cols-12 border border-slate-400 mb-2 break-inside-avoid">
+                <div className="col-span-7 p-2 border-r border-slate-400 flex items-start gap-2.5 min-w-0">
+                  {options.showLogo && (
+                    <PrintBillLogo logoDataUrl={vm.pharmacy.logoDataUrl} variant="a4" />
+                  )}
+                  <div className="min-w-0">
+                    <div
+                      className="text-base font-bold text-slate-900 uppercase leading-tight break-words"
+                      style={{ fontFamily: resolvePharmacyNameFontFamily(vm.pharmacy.nameFontFamily) }}
+                    >
                       {vm.pharmacy.name}
                     </div>
                     <div className="text-[10px] text-slate-700 mt-0.5">

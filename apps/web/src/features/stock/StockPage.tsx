@@ -55,6 +55,78 @@ type StockFilter =
   | 'EXPIRED'
   | 'OUT_OF_STOCK';
 
+interface NumericInputProps {
+  label?: string;
+  value: number;
+  onValueChange: (val: number) => void;
+  min?: number;
+  max?: number;
+  step?: string;
+  allowDecimal?: boolean;
+  className?: string;
+  placeholder?: string;
+}
+
+const NumericInput: React.FC<NumericInputProps> = ({
+  label,
+  value,
+  onValueChange,
+  min = 0,
+  max,
+  step,
+  allowDecimal = false,
+  className,
+  placeholder,
+}) => {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(() => (Number.isFinite(value) ? String(value) : '0'));
+
+  const clampNum = (raw: number) => {
+    let next = allowDecimal ? raw : Math.round(raw);
+    if (!Number.isFinite(next)) next = min;
+    next = Math.max(min, next);
+    if (max !== undefined) next = Math.min(max, next);
+    return next;
+  };
+
+  return (
+    <Input
+      label={label}
+      type="number"
+      min={min}
+      max={max}
+      step={step ?? (allowDecimal ? '0.01' : '1')}
+      placeholder={placeholder}
+      className={className}
+      value={focused ? draft : String(Number.isFinite(value) ? value : 0)}
+      onFocus={(e) => {
+        setFocused(true);
+        setDraft(value === 0 ? '' : String(value));
+        e.currentTarget.select();
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        if (raw.trim() === '') {
+          onValueChange(min);
+          return;
+        }
+        const parsed = allowDecimal ? parseFloat(raw) : parseInt(raw, 10);
+        if (Number.isFinite(parsed)) {
+          onValueChange(clampNum(parsed));
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = allowDecimal ? parseFloat(draft) : parseInt(draft, 10);
+        const clamped = draft.trim() === '' ? min : clampNum(parsed);
+        onValueChange(clamped);
+        setDraft(String(clamped));
+      }}
+    />
+  );
+};
+
 interface StockPageProps {
   settings: PharmacySettings;
 }
@@ -163,6 +235,12 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
   const [adjustLoose, setAdjustLoose] = useState(0);
   const [adjustReason, setAdjustReason] = useState('Manual batch stock update');
   const [adjustConfirmStep, setAdjustConfirmStep] = useState(false);
+  const [adjustNewBatchNo, setAdjustNewBatchNo] = useState('');
+  const [adjustNewExpiry, setAdjustNewExpiry] = useState(() =>
+    new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10)
+  );
+  const [adjustNewPtrRupees, setAdjustNewPtrRupees] = useState(0);
+  const [adjustNewMrpRupees, setAdjustNewMrpRupees] = useState(0);
 
   const items = useLiveQuery(() => db.items.toArray(), []) ?? [];
   const batches = useLiveQuery(() => db.batches.toArray(), []) ?? [];
@@ -366,40 +444,48 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
       return;
     }
 
-    const res = await quickAddOrTallyStock({
-      itemId: entry.item.id,
-      mode: quickTallyForm.mode,
-      batchId: quickTallyForm.batchId,
-      newBatch:
-        quickTallyForm.batchId === '__NEW__'
-          ? {
-              batchNo: quickTallyForm.newBatchNo,
-              expiryDate: quickTallyForm.newExpiryDate,
-              ptrPaise: Math.round(quickTallyForm.newPtrRupees * 100),
-              mrpPaise: Math.round(quickTallyForm.newMrpRupees * 100),
-              supplierName: quickTallyForm.newSupplierName,
-              purchaseBillNo: quickTallyForm.newPurchaseBillNo,
-            }
-          : undefined,
-      packs: quickTallyForm.packs,
-      looseUnits: quickTallyForm.looseUnits,
-      reason: quickTallyForm.reason,
-    });
+    try {
+      const res = await quickAddOrTallyStock({
+        itemId: entry.item.id,
+        mode: quickTallyForm.mode,
+        batchId: quickTallyForm.batchId,
+        newBatch:
+          quickTallyForm.batchId === '__NEW__'
+            ? {
+                batchNo: quickTallyForm.newBatchNo,
+                expiryDate: quickTallyForm.newExpiryDate,
+                ptrPaise: Math.round(quickTallyForm.newPtrRupees * 100),
+                mrpPaise: Math.round(quickTallyForm.newMrpRupees * 100),
+                supplierName: quickTallyForm.newSupplierName,
+                purchaseBillNo: quickTallyForm.newPurchaseBillNo,
+              }
+            : undefined,
+        packs: quickTallyForm.packs,
+        looseUnits: quickTallyForm.looseUnits,
+        reason: quickTallyForm.reason,
+      });
 
-    pushToast({
-      kind: 'success',
-      title:
-        quickTallyForm.mode === 'ADD'
-          ? `Added +${res.deltaUnits} ${entry.item.looseUnitLabel}s to ${entry.item.name}`
-          : `Tallied ${entry.item.name} (${res.batchNo}) to ${res.newBatchUnits} ${entry.item.looseUnitLabel}s`,
-      description: `Batch ${res.batchNo}: ${res.previousBatchUnits} → ${res.newBatchUnits} ${entry.item.looseUnitLabel}s (${formatStockUnitsBreakdown(
-        res.newBatchUnits,
-        entry.item.packSize,
-        entry.item.packUnitLabel,
-        entry.item.looseUnitLabel
-      )})`,
-    });
-    setQuickTallyOpen(false);
+      pushToast({
+        kind: 'success',
+        title:
+          quickTallyForm.mode === 'ADD'
+            ? `Added +${res.deltaUnits} ${entry.item.looseUnitLabel}s to ${entry.item.name}`
+            : `Tallied ${entry.item.name} (${res.batchNo}) to ${res.newBatchUnits} ${entry.item.looseUnitLabel}s`,
+        description: `Batch ${res.batchNo}: ${res.previousBatchUnits} → ${res.newBatchUnits} ${entry.item.looseUnitLabel}s (${formatStockUnitsBreakdown(
+          res.newBatchUnits,
+          entry.item.packSize,
+          entry.item.packUnitLabel,
+          entry.item.looseUnitLabel
+        )})`,
+      });
+      setQuickTallyOpen(false);
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Stock update failed',
+        description: err instanceof Error ? err.message : 'Unable to save stock change',
+      });
+    }
   };
 
   const openEditModal = (entry: NonNullable<typeof selectedEntry>, batchId?: string) => {
@@ -437,11 +523,21 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
     mode: 'INCREASE' | 'REDUCE' | 'SET' = 'INCREASE'
   ) => {
     const targetBatch = entry.batches.find((b) => b.id === batchId) ?? entry.batches[0];
+    setSelectedItemId(entry.item.id);
     if (!targetBatch) {
-      openQuickTallyModal(entry, 'ADD');
+      setAdjustBatchId('__NEW__');
+      setAdjustMode('INCREASE');
+      setAdjustPacks(0);
+      setAdjustLoose(0);
+      setAdjustNewBatchNo('');
+      setAdjustNewExpiry(new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10));
+      setAdjustNewPtrRupees(0);
+      setAdjustNewMrpRupees(0);
+      setAdjustReason('Opening / initial batch stock');
+      setAdjustConfirmStep(false);
+      setAdjustModalOpen(true);
       return;
     }
-    setSelectedItemId(entry.item.id);
     setAdjustBatchId(targetBatch.id);
     setAdjustMode(mode);
     if (mode === 'SET') {
@@ -466,49 +562,69 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedEntry) return;
-    if (!editForm.name.trim() || !editForm.composition.trim()) {
-      pushToast({ kind: 'error', title: 'Medicine name and salt/composition are required' });
+    if (!editForm.name.trim()) {
+      pushToast({ kind: 'error', title: 'Medicine name is required' });
       return;
     }
 
-    await updateItemAndBatch({
-      item: {
-        ...selectedEntry.item,
-        name: editForm.name.trim(),
-        composition: editForm.composition.trim(),
-        manufacturer: editForm.manufacturer.trim() || selectedEntry.item.manufacturer,
-        category: editForm.category.trim() || 'General',
-        rackLocation: editForm.rackLocation.trim() || 'Rack A-1',
-        hsnCode: editForm.hsnCode.trim() || '3004',
-        gstRateBps: editForm.gstRateBps,
-        schedule: editForm.schedule,
-        packSize: Math.max(1, Math.round(editForm.packSize)),
-        packUnitLabel: editForm.packUnitLabel.trim() || 'Strip',
-        looseUnitLabel: editForm.looseUnitLabel.trim() || 'Tab',
-        reorderLevelUnits: Math.max(0, Math.round(editForm.reorderLevelUnits)),
-        defaultDiscountBps: Math.max(0, Math.min(10000, Math.round(editForm.defaultDiscountBps))),
-        isRefrigerated: editForm.isRefrigerated,
-        isNonReturnable: editForm.isNonReturnable,
-      },
-      batchEdit: editForm.batchId
-        ? {
-            batchId: editForm.batchId,
-            batchNo: editForm.batchNo,
-            expiryDate: editForm.expiryDate,
-            mrpPaise: Math.round(editForm.mrpRupees * 100),
-            ptrPaise: Math.round(editForm.ptrRupees * 100),
-            targetQtyBaseUnits: Math.max(0, Math.round(editForm.targetQtyBaseUnits)),
-          }
-        : undefined,
-    });
-    pushToast({ kind: 'success', title: `Updated ${editForm.name.trim()}` });
-    setEditModalOpen(false);
+    try {
+      const hasBatchValues =
+        Boolean(editForm.batchId) ||
+        editForm.targetQtyBaseUnits > 0 ||
+        Boolean(editForm.batchNo.trim()) ||
+        editForm.mrpRupees > 0 ||
+        editForm.ptrRupees > 0;
+
+      await updateItemAndBatch({
+        item: {
+          ...selectedEntry.item,
+          name: editForm.name.trim(),
+          composition: editForm.composition.trim() || editForm.name.trim(),
+          manufacturer: editForm.manufacturer.trim() || 'Generic',
+          category: editForm.category.trim() || 'General',
+          rackLocation: editForm.rackLocation.trim() || 'Rack A-1',
+          hsnCode: editForm.hsnCode.trim() || '3004',
+          gstRateBps: editForm.gstRateBps,
+          schedule: editForm.schedule,
+          packSize: Math.max(1, Math.round(editForm.packSize)),
+          packUnitLabel: editForm.packUnitLabel.trim() || 'Strip',
+          looseUnitLabel: editForm.looseUnitLabel.trim() || 'Tab',
+          reorderLevelUnits: Math.max(0, Math.round(editForm.reorderLevelUnits)),
+          defaultDiscountBps: Math.max(0, Math.min(10000, Math.round(editForm.defaultDiscountBps))),
+          isRefrigerated: editForm.isRefrigerated,
+          isNonReturnable: editForm.isNonReturnable,
+        },
+        batchEdit: hasBatchValues
+          ? {
+              batchId: editForm.batchId,
+              batchNo: editForm.batchNo,
+              expiryDate: editForm.expiryDate,
+              mrpPaise: Math.round(editForm.mrpRupees * 100),
+              ptrPaise: Math.round(editForm.ptrRupees * 100),
+              targetQtyBaseUnits: Math.max(0, Math.round(editForm.targetQtyBaseUnits)),
+            }
+          : undefined,
+      });
+      pushToast({ kind: 'success', title: `Updated ${editForm.name.trim()}` });
+      setEditModalOpen(false);
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Save changes failed',
+        description: err instanceof Error ? err.message : 'Unable to update item',
+      });
+    }
   };
 
   const handleSaveNewItem = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedName = itemForm.name.trim();
     const parsed = itemFormSchema.safeParse({
       ...itemForm,
+      name: trimmedName,
+      composition: itemForm.composition.trim() || trimmedName,
+      manufacturer: itemForm.manufacturer.trim() || 'Generic',
+      hsnCode: itemForm.hsnCode.trim() || '3004',
       packSize: Math.max(1, Math.round(Number(itemForm.packSize) || 1)),
       reorderLevelUnits: Math.max(0, Math.round(Number(itemForm.reorderLevelUnits) || 0)),
       defaultDiscountBps: Math.max(0, Math.min(10000, Math.round(Number(itemForm.defaultDiscountBps) || 0))),
@@ -539,24 +655,47 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
       itemForm.openingMrpRupees > 0 ||
       itemForm.openingPtrRupees > 0;
 
-    await saveItemAndOptionalBatch(
-      newItem,
-      hasOpeningStock
-        ? {
-            batchNo: itemForm.openingBatchNo,
-            expiryDate: itemForm.openingExpiryDate,
-            qtyPacks: Math.max(0, Math.round(itemForm.openingPacks)),
-            qtyLoose: Math.max(0, Math.round(itemForm.openingLoose)),
-            ptrPaise: Math.round(itemForm.openingPtrRupees * 100),
-            mrpPaise: Math.round(itemForm.openingMrpRupees * 100),
-            supplierName: itemForm.openingSupplierName,
-          }
-        : undefined
-    );
-    pushToast({ kind: 'success', title: `Added ${newItem.name}` });
-    setSelectedItemId(newItem.id);
-    setItemForm(createDefaultItemForm());
-    setItemModalOpen(false);
+    try {
+      await saveItemAndOptionalBatch(
+        newItem,
+        hasOpeningStock
+          ? {
+              batchNo: itemForm.openingBatchNo,
+              expiryDate: itemForm.openingExpiryDate,
+              qtyPacks: Math.max(0, Math.round(itemForm.openingPacks)),
+              qtyLoose: Math.max(0, Math.round(itemForm.openingLoose)),
+              ptrPaise: Math.round(itemForm.openingPtrRupees * 100),
+              mrpPaise: Math.round(itemForm.openingMrpRupees * 100),
+              supplierName: itemForm.openingSupplierName,
+            }
+          : undefined
+      );
+      const addedUnits =
+        Math.max(0, Math.round(itemForm.openingPacks)) * Math.max(1, newItem.packSize) +
+        Math.max(0, Math.round(itemForm.openingLoose));
+      pushToast({
+        kind: 'success',
+        title: `Added ${newItem.name}`,
+        description:
+          addedUnits > 0
+            ? `Initial stock: ${formatStockUnitsBreakdown(
+                addedUnits,
+                newItem.packSize,
+                newItem.packUnitLabel,
+                newItem.looseUnitLabel
+              )} (${addedUnits} ${newItem.looseUnitLabel}s)`
+            : 'Saved without opening stock.',
+      });
+      setSelectedItemId(newItem.id);
+      setItemForm(createDefaultItemForm());
+      setItemModalOpen(false);
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Failed to save medicine',
+        description: err instanceof Error ? err.message : 'Unable to create medicine',
+      });
+    }
   };
 
   const handleSavePurchase = async (e: React.FormEvent) => {
@@ -575,77 +714,128 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
     }
     const effectiveBillNo =
       purchaseBillNo.trim() || `BILL-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}`;
-    await savePurchaseEntry({
-      supplierName,
-      purchaseBillNo: effectiveBillNo,
-      purchaseDate,
-      lines: validLines.map((l) => ({
-        itemId: l.itemId,
-        batchNo: l.batchNo,
-        expiryDate: l.expiryDate,
-        qtyPacks: l.qtyPacks,
-        qtyLoose: l.qtyLoose,
-        ptrPaise: Math.round(l.ptrRupees * 100),
-        mrpPaise: Math.round(l.mrpRupees * 100),
-      })),
-    });
-    pushToast({
-      kind: 'success',
-      title: `Stock-In Bill ${effectiveBillNo} recorded (${validLines.length} batch line${
-        validLines.length > 1 ? 's' : ''
-      })`,
-    });
-    setPurchaseLines([]);
-    setPurchaseBillNo('');
-    setPurchaseModalOpen(false);
+    try {
+      await savePurchaseEntry({
+        supplierName,
+        purchaseBillNo: effectiveBillNo,
+        purchaseDate,
+        lines: validLines.map((l) => ({
+          itemId: l.itemId,
+          batchNo: l.batchNo,
+          expiryDate: l.expiryDate,
+          qtyPacks: l.qtyPacks,
+          qtyLoose: l.qtyLoose,
+          ptrPaise: Math.round(l.ptrRupees * 100),
+          mrpPaise: Math.round(l.mrpRupees * 100),
+        })),
+      });
+      pushToast({
+        kind: 'success',
+        title: `Stock-In Bill ${effectiveBillNo} recorded (${validLines.length} batch line${
+          validLines.length > 1 ? 's' : ''
+        })`,
+      });
+      setPurchaseLines([]);
+      setPurchaseBillNo('');
+      setPurchaseModalOpen(false);
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Stock-In failed',
+        description: err instanceof Error ? err.message : 'Unable to save purchase entry',
+      });
+    }
   };
 
   const adjustBatchObj = useMemo(
-    () => selectedEntry?.batches.find((b) => b.id === adjustBatchId) ?? null,
+    () =>
+      adjustBatchId === '__NEW__'
+        ? null
+        : selectedEntry?.batches.find((b) => b.id === adjustBatchId) ?? null,
     [selectedEntry, adjustBatchId]
   );
 
   const adjustComputed = useMemo(() => {
-    if (!selectedEntry || !adjustBatchObj) return null;
+    if (!selectedEntry) return null;
+    if (adjustBatchId !== '__NEW__' && !adjustBatchObj) return null;
     const packSize = Math.max(1, selectedEntry.item.packSize);
-    const currentUnits = adjustBatchObj.qtyOnHandBaseUnits;
+    const currentUnits = adjustBatchObj?.qtyOnHandBaseUnits ?? 0;
     const enteredUnits =
       Math.max(0, Math.round(adjustPacks)) * packSize + Math.max(0, Math.round(adjustLoose));
     let nextUnits = currentUnits;
-    if (adjustMode === 'INCREASE') nextUnits = currentUnits + enteredUnits;
-    else if (adjustMode === 'REDUCE') nextUnits = Math.max(0, currentUnits - enteredUnits);
-    else nextUnits = enteredUnits;
+    if (adjustBatchId === '__NEW__') {
+      nextUnits = enteredUnits;
+    } else if (adjustMode === 'INCREASE') {
+      nextUnits = currentUnits + enteredUnits;
+    } else if (adjustMode === 'REDUCE') {
+      nextUnits = Math.max(0, currentUnits - enteredUnits);
+    } else {
+      nextUnits = enteredUnits;
+    }
     const deltaUnits = nextUnits - currentUnits;
+    const clampedReduce =
+      adjustBatchId !== '__NEW__' && adjustMode === 'REDUCE' && enteredUnits > currentUnits;
     return {
       packSize,
       currentUnits,
       enteredUnits,
       nextUnits,
       deltaUnits,
+      clampedReduce,
     };
-  }, [selectedEntry, adjustBatchObj, adjustMode, adjustPacks, adjustLoose]);
+  }, [selectedEntry, adjustBatchId, adjustBatchObj, adjustMode, adjustPacks, adjustLoose]);
 
   const handleConfirmBatchAdjustment = async () => {
-    if (!selectedEntry || !adjustBatchObj || !adjustComputed) return;
+    if (!selectedEntry || !adjustComputed) return;
     if (adjustComputed.deltaUnits === 0) {
       pushToast({ kind: 'info', title: 'No quantity change to apply' });
       setAdjustModalOpen(false);
       return;
     }
-    await recordStockAdjustment({
-      itemId: selectedEntry.item.id,
-      batchId: adjustBatchObj.id,
-      qtyUnitsDelta: adjustComputed.deltaUnits,
-      reason:
-        adjustReason.trim() ||
-        `${adjustMode === 'INCREASE' ? 'Increased' : adjustMode === 'REDUCE' ? 'Reduced' : 'Tallied'} batch ${adjustBatchObj.batchNo} (${adjustComputed.currentUnits} → ${adjustComputed.nextUnits})`,
-    });
-    pushToast({
-      kind: 'success',
-      title: `Batch ${adjustBatchObj.batchNo} updated: ${adjustComputed.currentUnits} → ${adjustComputed.nextUnits} ${selectedEntry.item.looseUnitLabel}s`,
-    });
-    setAdjustConfirmStep(false);
-    setAdjustModalOpen(false);
+    try {
+      if (adjustBatchId === '__NEW__') {
+        const res = await quickAddOrTallyStock({
+          itemId: selectedEntry.item.id,
+          mode: 'ADD',
+          batchId: '__NEW__',
+          newBatch: {
+            batchNo: adjustNewBatchNo,
+            expiryDate: adjustNewExpiry,
+            ptrPaise: Math.round(adjustNewPtrRupees * 100),
+            mrpPaise: Math.round(adjustNewMrpRupees * 100),
+            supplierName: 'Manual Adjustment',
+          },
+          packs: adjustPacks,
+          looseUnits: adjustLoose,
+          reason: adjustReason.trim() || 'Initial batch stock added via Adjust Qty',
+        });
+        pushToast({
+          kind: 'success',
+          title: `Created batch ${res.batchNo}: ${res.newBatchUnits} ${selectedEntry.item.looseUnitLabel}s`,
+        });
+      } else if (adjustBatchObj) {
+        await recordStockAdjustment({
+          itemId: selectedEntry.item.id,
+          batchId: adjustBatchObj.id,
+          qtyUnitsDelta: adjustComputed.deltaUnits,
+          reason:
+            adjustReason.trim() ||
+            `${adjustMode === 'INCREASE' ? 'Increased' : adjustMode === 'REDUCE' ? 'Reduced' : 'Tallied'} batch ${adjustBatchObj.batchNo} (${adjustComputed.currentUnits} → ${adjustComputed.nextUnits})`,
+        });
+        pushToast({
+          kind: 'success',
+          title: `Batch ${adjustBatchObj.batchNo} updated: ${adjustComputed.currentUnits} → ${adjustComputed.nextUnits} ${selectedEntry.item.looseUnitLabel}s`,
+        });
+      }
+      setAdjustConfirmStep(false);
+      setAdjustModalOpen(false);
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Adjustment failed',
+        description: err instanceof Error ? err.message : 'Unable to update batch quantity',
+      });
+    }
   };
 
   const handleExportCsv = (onlyLowStock = false) => {
@@ -1016,7 +1206,7 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                 icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
                 onClick={() => openBatchAdjustPopup(selectedEntry, selectedEntry.batches[0]?.id, 'INCREASE')}
               >
-                Adjust
+                Adjust Qty
               </Button>
               <Button
                 size="sm"
@@ -1137,29 +1327,28 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
         open={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
         title="Add New Medicine to Master"
-        subtitle="Configure all medicine attributes and optional initial batch stock."
+        subtitle="Enter medicine details and initial stock quantity (e.g., 100 strips)."
         maxWidthClass="max-w-2xl"
       >
         <form onSubmit={handleSaveNewItem} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="sm:col-span-2">
+              <Input
+                label="Medicine Name *"
+                placeholder="e.g. Dolo 650 Tablet"
+                value={itemForm.name}
+                onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+              />
+            </div>
             <Input
-              label="Medicine Name *"
-              value={itemForm.name}
-              onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
-            />
-            <Input
-              label="Salt / Composition *"
-              value={itemForm.composition}
-              onChange={(e) => setItemForm({ ...itemForm, composition: e.target.value })}
-            />
-            <Input
-              label="Manufacturer *"
+              label="Manufacturer"
+              placeholder="e.g. Micro Labs"
               value={itemForm.manufacturer}
               onChange={(e) => setItemForm({ ...itemForm, manufacturer: e.target.value })}
             />
             <div>
               <label className="block text-xs font-semibold text-on-surface-variant mb-1">
-                Category
+                Category / Type
               </label>
               <select
                 value={itemForm.category}
@@ -1188,6 +1377,95 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Initial Stock Section — Immediately Visible Without Scrolling */}
+          <div className="p-3 rounded-lg bg-surface-container-low border border-primary/30 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                Opening Stock &amp; Initial Batch (Optional)
+              </span>
+              <span className="text-xs font-mono font-semibold text-primary">
+                Total:{' '}
+                {Math.max(0, Math.round(itemForm.openingPacks)) *
+                  Math.max(1, Math.round(itemForm.packSize)) +
+                  Math.max(0, Math.round(itemForm.openingLoose))}{' '}
+                {itemForm.looseUnitLabel || 'Tab'}s
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              <div className="col-span-2 sm:col-span-1 lg:col-span-2 space-y-1">
+                <NumericInput
+                  label={`Opening ${itemForm.packUnitLabel || 'Strip'}s`}
+                  value={itemForm.openingPacks}
+                  onValueChange={(v) => setItemForm({ ...itemForm, openingPacks: v })}
+                  className="font-mono font-bold"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {[10, 25, 50, 100].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() =>
+                        setItemForm((f) => ({ ...f, openingPacks: f.openingPacks + n }))
+                      }
+                      className="px-1.5 py-0.5 rounded bg-white hover:bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold"
+                    >
+                      +{n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <NumericInput
+                label={`Loose ${itemForm.looseUnitLabel || 'Tab'}s`}
+                value={itemForm.openingLoose}
+                onValueChange={(v) => setItemForm({ ...itemForm, openingLoose: v })}
+                className="font-mono"
+              />
+              <NumericInput
+                label="MRP (₹/pack)"
+                allowDecimal
+                value={itemForm.openingMrpRupees}
+                onValueChange={(v) => setItemForm({ ...itemForm, openingMrpRupees: v })}
+                className="font-mono"
+              />
+              <NumericInput
+                label="PTR (₹/pack)"
+                allowDecimal
+                value={itemForm.openingPtrRupees}
+                onValueChange={(v) => setItemForm({ ...itemForm, openingPtrRupees: v })}
+                className="font-mono"
+              />
+              <Input
+                label="Batch No"
+                placeholder="Auto if blank"
+                value={itemForm.openingBatchNo}
+                onChange={(e) => setItemForm({ ...itemForm, openingBatchNo: e.target.value })}
+                className="font-mono uppercase"
+              />
+              <Input
+                label="Expiry"
+                type="date"
+                value={itemForm.openingExpiryDate}
+                onChange={(e) => setItemForm({ ...itemForm, openingExpiryDate: e.target.value })}
+              />
+              <NumericInput
+                label={`Units / ${itemForm.packUnitLabel || 'Strip'}`}
+                min={1}
+                value={itemForm.packSize}
+                onValueChange={(v) => setItemForm({ ...itemForm, packSize: Math.max(1, v) })}
+                className="font-mono"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <Input
+              label="Salt / Composition"
+              placeholder="Optional (defaults to Medicine Name)"
+              value={itemForm.composition}
+              onChange={(e) => setItemForm({ ...itemForm, composition: e.target.value })}
+            />
             <Input
               label="Rack / Shelf"
               value={itemForm.rackLocation}
@@ -1232,13 +1510,6 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
               </select>
             </div>
             <Input
-              label="Pack Size (units/pack)"
-              type="number"
-              min={1}
-              value={itemForm.packSize}
-              onChange={(e) => setItemForm({ ...itemForm, packSize: Math.max(1, Number(e.target.value)) })}
-            />
-            <Input
               label="Pack Unit (e.g. Strip, Box)"
               value={itemForm.packUnitLabel}
               onChange={(e) => setItemForm({ ...itemForm, packUnitLabel: e.target.value })}
@@ -1248,30 +1519,25 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
               value={itemForm.looseUnitLabel}
               onChange={(e) => setItemForm({ ...itemForm, looseUnitLabel: e.target.value })}
             />
-            <Input
+            <NumericInput
               label="Low Stock Alert (base units)"
-              type="number"
-              min={0}
               value={itemForm.reorderLevelUnits}
-              onChange={(e) =>
-                setItemForm({ ...itemForm, reorderLevelUnits: Math.max(0, Number(e.target.value)) })
-              }
+              onValueChange={(v) => setItemForm({ ...itemForm, reorderLevelUnits: v })}
             />
             <Input
               label="Barcode"
               value={itemForm.barcode}
               onChange={(e) => setItemForm({ ...itemForm, barcode: e.target.value })}
             />
-            <Input
+            <NumericInput
               label="Default Discount (%)"
-              type="number"
-              min={0}
+              allowDecimal
               max={100}
               value={itemForm.defaultDiscountBps / 100}
-              onChange={(e) =>
+              onValueChange={(v) =>
                 setItemForm({
                   ...itemForm,
-                  defaultDiscountBps: Math.round(Number(e.target.value) * 100),
+                  defaultDiscountBps: Math.round(v * 100),
                 })
               }
             />
@@ -1296,84 +1562,6 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
               />
               <span>Non-Returnable Item</span>
             </label>
-          </div>
-
-          <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                Initial Batch & Opening Stock (Optional)
-              </span>
-              <span className="text-[11px] font-mono text-on-surface-variant">
-                Total:{' '}
-                {Math.max(0, Math.round(itemForm.openingPacks)) *
-                  Math.max(1, Math.round(itemForm.packSize)) +
-                  Math.max(0, Math.round(itemForm.openingLoose))}{' '}
-                {itemForm.looseUnitLabel || 'Tab'}s
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              <Input
-                label="Batch No"
-                placeholder="Auto if blank"
-                value={itemForm.openingBatchNo}
-                onChange={(e) => setItemForm({ ...itemForm, openingBatchNo: e.target.value })}
-                className="font-mono uppercase"
-              />
-              <Input
-                label="Expiry"
-                type="date"
-                value={itemForm.openingExpiryDate}
-                onChange={(e) => setItemForm({ ...itemForm, openingExpiryDate: e.target.value })}
-              />
-              <Input
-                label={`${itemForm.packUnitLabel || 'Strip'}s`}
-                type="number"
-                min={0}
-                value={itemForm.openingPacks}
-                onChange={(e) =>
-                  setItemForm({ ...itemForm, openingPacks: Math.max(0, Number(e.target.value)) })
-                }
-                className="font-mono"
-              />
-              <Input
-                label={`Loose ${itemForm.looseUnitLabel || 'Tab'}s`}
-                type="number"
-                min={0}
-                value={itemForm.openingLoose}
-                onChange={(e) =>
-                  setItemForm({ ...itemForm, openingLoose: Math.max(0, Number(e.target.value)) })
-                }
-                className="font-mono"
-              />
-              <Input
-                label="PTR (₹)"
-                type="number"
-                step="0.01"
-                min={0}
-                value={itemForm.openingPtrRupees}
-                onChange={(e) =>
-                  setItemForm({
-                    ...itemForm,
-                    openingPtrRupees: parseFloat(e.target.value || '0'),
-                  })
-                }
-                className="font-mono"
-              />
-              <Input
-                label="MRP (₹)"
-                type="number"
-                step="0.01"
-                min={0}
-                value={itemForm.openingMrpRupees}
-                onChange={(e) =>
-                  setItemForm({
-                    ...itemForm,
-                    openingMrpRupees: parseFloat(e.target.value || '0'),
-                  })
-                }
-                className="font-mono"
-              />
-            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
@@ -1548,11 +1736,12 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                             type="number"
                             min={0}
                             value={line.qtyPacks}
+                            onFocus={(e) => e.currentTarget.select()}
                             onChange={(e) => {
                               const next = [...purchaseLines];
                               next[idx] = {
                                 ...line,
-                                qtyPacks: Math.max(0, Number(e.target.value)),
+                                qtyPacks: Math.max(0, Number(e.target.value) || 0),
                               };
                               setPurchaseLines(next);
                             }}
@@ -1597,11 +1786,12 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                             type="number"
                             min={0}
                             value={line.qtyLoose}
+                            onFocus={(e) => e.currentTarget.select()}
                             onChange={(e) => {
                               const next = [...purchaseLines];
                               next[idx] = {
                                 ...line,
-                                qtyLoose: Math.max(0, Number(e.target.value)),
+                                qtyLoose: Math.max(0, Number(e.target.value) || 0),
                               };
                               setPurchaseLines(next);
                             }}
@@ -1668,36 +1858,48 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={items.length === 0}
-              onClick={() => {
-                const defaultEntry = selectedEntry ?? enrichedItems[0];
-                if (!defaultEntry) {
-                  pushToast({ kind: 'warning', title: 'Add a medicine first using New Item' });
-                  return;
-                }
-                setPurchaseLines([
-                  ...purchaseLines,
-                  {
-                    itemId: defaultEntry.item.id,
-                    batchNo: '',
-                    expiryDate: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
-                    qtyPacks: 5,
-                    qtyLoose: 0,
-                    ptrRupees: defaultEntry.primaryBatch
-                      ? defaultEntry.primaryBatch.ptrPaise / 100
-                      : 100,
-                    mrpRupees: defaultEntry.primaryBatch
-                      ? defaultEntry.primaryBatch.mrpPaise / 100
-                      : 140,
-                  },
-                ]);
-              }}
-            >
-              + Add Batch Line
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={items.length === 0}
+                onClick={() => {
+                  const defaultEntry = selectedEntry ?? enrichedItems[0];
+                  if (!defaultEntry) {
+                    pushToast({ kind: 'warning', title: 'Add a medicine first using New Item' });
+                    return;
+                  }
+                  setPurchaseLines([
+                    ...purchaseLines,
+                    {
+                      itemId: defaultEntry.item.id,
+                      batchNo: '',
+                      expiryDate: new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10),
+                      qtyPacks: 5,
+                      qtyLoose: 0,
+                      ptrRupees: defaultEntry.primaryBatch
+                        ? defaultEntry.primaryBatch.ptrPaise / 100
+                        : 100,
+                      mrpRupees: defaultEntry.primaryBatch
+                        ? defaultEntry.primaryBatch.mrpPaise / 100
+                        : 140,
+                    },
+                  ]);
+                }}
+              >
+                + Add Batch Line
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setPurchaseModalOpen(false);
+                  setItemModalOpen(true);
+                }}
+              >
+                + New Medicine
+              </Button>
+            </div>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setPurchaseModalOpen(false)}>
                 Cancel
@@ -1733,7 +1935,7 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                   const nextId = e.target.value;
                   setAdjustBatchId(nextId);
                   setAdjustConfirmStep(false);
-                  if (adjustMode === 'SET') {
+                  if (adjustMode === 'SET' && nextId !== '__NEW__') {
                     const nextB = selectedEntry.batches.find((b) => b.id === nextId);
                     const split = splitUnitsToPacksAndLoose(
                       nextB?.qtyOnHandBaseUnits ?? 0,
@@ -1751,70 +1953,101 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                     {selectedEntry.item.looseUnitLabel}s
                   </option>
                 ))}
+                <option value="__NEW__">+ Create New Batch Entry</option>
               </select>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-surface-container-low border border-slate-200">
-              {(
-                [
-                  ['INCREASE', '+ Increase Qty'],
-                  ['REDUCE', '− Reduce Qty'],
-                  ['SET', '= Exact Count'],
-                ] as const
-              ).map(([m, label]) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => {
-                    setAdjustMode(m);
-                    setAdjustConfirmStep(false);
-                    if (m === 'SET' && adjustBatchObj) {
-                      const split = splitUnitsToPacksAndLoose(
-                        adjustBatchObj.qtyOnHandBaseUnits,
-                        selectedEntry.item.packSize
+            {adjustBatchId === '__NEW__' ? (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-lg bg-surface-container-low border border-slate-200">
+                <Input
+                  label="Batch No"
+                  placeholder="Auto if blank"
+                  value={adjustNewBatchNo}
+                  onChange={(e) => setAdjustNewBatchNo(e.target.value)}
+                  className="font-mono uppercase"
+                />
+                <Input
+                  label="Expiry Date"
+                  type="date"
+                  value={adjustNewExpiry}
+                  onChange={(e) => setAdjustNewExpiry(e.target.value)}
+                />
+                <NumericInput
+                  label="PTR (₹/pack)"
+                  allowDecimal
+                  value={adjustNewPtrRupees}
+                  onValueChange={setAdjustNewPtrRupees}
+                  className="font-mono"
+                />
+                <NumericInput
+                  label="MRP (₹/pack)"
+                  allowDecimal
+                  value={adjustNewMrpRupees}
+                  onValueChange={setAdjustNewMrpRupees}
+                  className="font-mono"
+                />
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-surface-container-low border border-slate-200">
+                {(
+                  [
+                    ['INCREASE', '+ Increase Qty'],
+                    ['REDUCE', '− Reduce Qty'],
+                    ['SET', '= Exact Count'],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setAdjustMode(m);
+                      setAdjustConfirmStep(false);
+                      if (m === 'SET' && adjustBatchObj) {
+                        const split = splitUnitsToPacksAndLoose(
+                          adjustBatchObj.qtyOnHandBaseUnits,
+                          selectedEntry.item.packSize
+                        );
+                        setAdjustPacks(split.packs);
+                        setAdjustLoose(split.loose);
+                      } else {
+                        setAdjustPacks(0);
+                        setAdjustLoose(0);
+                      }
+                      setAdjustReason(
+                        m === 'INCREASE'
+                          ? 'Additional batch stock received'
+                          : m === 'REDUCE'
+                            ? 'Manual reduction / damaged / expired'
+                            : 'Manual physical batch tally'
                       );
-                      setAdjustPacks(split.packs);
-                      setAdjustLoose(split.loose);
-                    } else {
-                      setAdjustPacks(0);
-                      setAdjustLoose(0);
-                    }
-                    setAdjustReason(
-                      m === 'INCREASE'
-                        ? 'Additional batch stock received'
-                        : m === 'REDUCE'
-                          ? 'Manual reduction / damaged / expired'
-                          : 'Manual physical batch tally'
-                    );
-                  }}
-                  className={`h-9 rounded text-xs font-bold transition-colors ${
-                    adjustMode === m
-                      ? m === 'REDUCE'
-                        ? 'bg-status-crimson text-white'
-                        : 'bg-primary text-white'
-                      : 'text-on-surface-variant hover:text-on-surface'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+                    }}
+                    className={`h-9 rounded text-xs font-bold transition-colors ${
+                      adjustMode === m
+                        ? m === 'REDUCE'
+                          ? 'bg-status-crimson text-white'
+                          : 'bg-primary text-white'
+                        : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Input
+                <NumericInput
                   label={`${selectedEntry.item.packUnitLabel}s (×${adjustComputed.packSize})`}
-                  type="number"
-                  min={0}
                   value={adjustPacks}
-                  onChange={(e) => {
-                    setAdjustPacks(Math.max(0, Number(e.target.value)));
+                  onValueChange={(v) => {
+                    setAdjustPacks(v);
                     setAdjustConfirmStep(false);
                   }}
                   className="font-mono font-bold"
                 />
                 <div className="flex flex-wrap gap-1">
-                  {[1, 5, 10, 50].map((n) => (
+                  {[1, 5, 10, 50, 100].map((n) => (
                     <button
                       key={n}
                       type="button"
@@ -1830,19 +2063,17 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Input
+                <NumericInput
                   label={`Loose ${selectedEntry.item.looseUnitLabel}s`}
-                  type="number"
-                  min={0}
                   value={adjustLoose}
-                  onChange={(e) => {
-                    setAdjustLoose(Math.max(0, Number(e.target.value)));
+                  onValueChange={(v) => {
+                    setAdjustLoose(v);
                     setAdjustConfirmStep(false);
                   }}
                   className="font-mono font-bold"
                 />
                 <div className="flex flex-wrap gap-1">
-                  {[1, 5, 10, 50].map((n) => (
+                  {[1, 5, 10, 50, 100].map((n) => (
                     <button
                       key={n}
                       type="button"
@@ -1858,6 +2089,13 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                 </div>
               </div>
             </div>
+
+            {adjustComputed.clampedReduce && (
+              <p className="text-xs text-status-amber-text bg-status-amber-bg border border-amber-200 rounded px-2.5 py-1.5">
+                Reduction exceeds current batch stock ({adjustComputed.currentUnits}{' '}
+                {selectedEntry.item.looseUnitLabel}s); batch quantity will be set to 0.
+              </p>
+            )}
 
             <Input
               label="Reason *"
@@ -1906,7 +2144,10 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                 <div className="text-xs font-bold text-on-surface flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 text-primary shrink-0" />
                   <span>
-                    Confirm updating Batch <span className="font-mono">{adjustBatchObj?.batchNo}</span>{' '}
+                    Confirm updating Batch{' '}
+                    <span className="font-mono">
+                      {adjustBatchObj?.batchNo ?? (adjustNewBatchNo.trim() || 'NEW')}
+                    </span>{' '}
                     from <span className="font-mono">{adjustComputed.currentUnits}</span> to{' '}
                     <span className="font-mono">{adjustComputed.nextUnits}</span>{' '}
                     {selectedEntry.item.looseUnitLabel}s (
@@ -1923,7 +2164,7 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                     variant="primary"
                     onClick={handleConfirmBatchAdjustment}
                   >
-                    Confirm & Save Batch Qty
+                    Confirm &amp; Save Batch Qty
                   </Button>
                 </div>
               </div>
@@ -1939,7 +2180,7 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                   disabled={adjustComputed.deltaUnits === 0}
                   onClick={() => setAdjustConfirmStep(true)}
                 >
-                  Review & Confirm Change
+                  Review &amp; Confirm Change
                 </Button>
               </div>
             )}
@@ -1963,7 +2204,7 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
               onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
             />
             <Input
-              label="Salt / Composition *"
+              label="Salt / Composition"
               value={editForm.composition}
               onChange={(e) => setEditForm({ ...editForm, composition: e.target.value })}
             />
@@ -2020,12 +2261,11 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                 <option value="NARCOTIC">Narcotic / Psychotropic</option>
               </select>
             </div>
-            <Input
+            <NumericInput
               label="Pack Size (units/pack)"
-              type="number"
               min={1}
               value={editForm.packSize}
-              onChange={(e) => setEditForm({ ...editForm, packSize: Math.max(1, Number(e.target.value)) })}
+              onValueChange={(v) => setEditForm({ ...editForm, packSize: Math.max(1, v) })}
             />
             <Input
               label="Pack Unit Label"
@@ -2037,14 +2277,10 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
               value={editForm.looseUnitLabel}
               onChange={(e) => setEditForm({ ...editForm, looseUnitLabel: e.target.value })}
             />
-            <Input
+            <NumericInput
               label="Low Stock Alert Level"
-              type="number"
-              min={0}
               value={editForm.reorderLevelUnits}
-              onChange={(e) =>
-                setEditForm({ ...editForm, reorderLevelUnits: Math.max(0, Number(e.target.value)) })
-              }
+              onValueChange={(v) => setEditForm({ ...editForm, reorderLevelUnits: v })}
             />
           </div>
           <div className="flex flex-wrap gap-4 text-xs">
@@ -2068,62 +2304,101 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
             </label>
           </div>
 
-          {editForm.batchId && (
-            <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-primary">
-                Batch Pricing & Stock Quantity
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                <Input
-                  label="Batch No"
-                  value={editForm.batchNo}
-                  onChange={(e) => setEditForm({ ...editForm, batchNo: e.target.value })}
-                  className="font-mono"
-                />
-                <Input
-                  label="Expiry Date"
-                  type="date"
-                  value={editForm.expiryDate}
-                  onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
-                />
-                <Input
-                  label="MRP (₹/pack)"
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  value={editForm.mrpRupees}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, mrpRupees: parseFloat(e.target.value || '0') })
-                  }
-                  className="font-mono"
-                />
-                <Input
-                  label="PTR (₹/pack)"
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  value={editForm.ptrRupees}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, ptrRupees: parseFloat(e.target.value || '0') })
-                  }
-                  className="font-mono"
-                />
-                <Input
-                  label="Qty (Base Units)"
-                  type="number"
-                  min={0}
-                  value={editForm.targetQtyBaseUnits}
-                  onChange={(e) =>
-                    setEditForm({
-                      ...editForm,
-                      targetQtyBaseUnits: Math.max(0, Number(e.target.value)),
-                    })
-                  }
-                  className="font-mono font-bold"
-                />
-              </div>
+          <div className="p-3 rounded-lg bg-surface-container-low border border-slate-200 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary">
+                {editForm.batchId
+                  ? 'Batch Pricing & Stock Quantity'
+                  : 'Initial Batch Pricing & Stock Quantity (Optional)'}
+              </span>
+              <span className="text-[11px] font-mono text-on-surface-variant">
+                {formatStockUnitsBreakdown(
+                  editForm.targetQtyBaseUnits,
+                  Math.max(1, editForm.packSize),
+                  editForm.packUnitLabel || 'Strip',
+                  editForm.looseUnitLabel || 'Tab'
+                )}
+              </span>
             </div>
-          )}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <Input
+                label="Batch No"
+                placeholder="Auto if blank"
+                value={editForm.batchNo}
+                onChange={(e) => setEditForm({ ...editForm, batchNo: e.target.value })}
+                className="font-mono uppercase"
+              />
+              <Input
+                label="Expiry Date"
+                type="date"
+                value={editForm.expiryDate}
+                onChange={(e) => setEditForm({ ...editForm, expiryDate: e.target.value })}
+              />
+              <NumericInput
+                label="MRP (₹/pack)"
+                allowDecimal
+                value={editForm.mrpRupees}
+                onValueChange={(v) => setEditForm({ ...editForm, mrpRupees: v })}
+                className="font-mono"
+              />
+              <NumericInput
+                label="PTR (₹/pack)"
+                allowDecimal
+                value={editForm.ptrRupees}
+                onValueChange={(v) => setEditForm({ ...editForm, ptrRupees: v })}
+                className="font-mono"
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              <NumericInput
+                label={`${editForm.packUnitLabel || 'Strip'}s (×${Math.max(1, editForm.packSize)})`}
+                value={
+                  splitUnitsToPacksAndLoose(
+                    editForm.targetQtyBaseUnits,
+                    Math.max(1, editForm.packSize)
+                  ).packs
+                }
+                onValueChange={(packs) => {
+                  const packSize = Math.max(1, editForm.packSize);
+                  const loose = editForm.targetQtyBaseUnits % packSize;
+                  setEditForm({
+                    ...editForm,
+                    targetQtyBaseUnits: Math.max(0, packs) * packSize + loose,
+                  });
+                }}
+                className="font-mono font-bold"
+              />
+              <NumericInput
+                label={`Loose ${editForm.looseUnitLabel || 'Tab'}s`}
+                value={
+                  splitUnitsToPacksAndLoose(
+                    editForm.targetQtyBaseUnits,
+                    Math.max(1, editForm.packSize)
+                  ).loose
+                }
+                onValueChange={(loose) => {
+                  const packSize = Math.max(1, editForm.packSize);
+                  const packs = Math.floor(editForm.targetQtyBaseUnits / packSize);
+                  setEditForm({
+                    ...editForm,
+                    targetQtyBaseUnits: packs * packSize + Math.max(0, loose),
+                  });
+                }}
+                className="font-mono font-bold"
+              />
+              <NumericInput
+                label="Qty (Base Units)"
+                value={editForm.targetQtyBaseUnits}
+                onValueChange={(v) =>
+                  setEditForm({
+                    ...editForm,
+                    targetQtyBaseUnits: Math.max(0, v),
+                  })
+                }
+                className="font-mono font-bold"
+              />
+            </div>
+          </div>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setEditModalOpen(false)}>
@@ -2237,13 +2512,13 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                     )
                   </option>
                 ))}
-                {quickTallyForm.mode === 'ADD' && (
+                {(quickTallyForm.mode === 'ADD' || quickTallyEntry.batches.length === 0) && (
                   <option value="__NEW__">+ Create New Batch Entry</option>
                 )}
               </select>
             </div>
 
-            {quickTallyForm.mode === 'ADD' && quickTallyForm.batchId === '__NEW__' && (
+            {quickTallyForm.batchId === '__NEW__' && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3 rounded-lg bg-surface-container-low border border-slate-200">
                 <Input
                   label="Batch No"
@@ -2262,30 +2537,26 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
                     setQuickTallyForm({ ...quickTallyForm, newExpiryDate: e.target.value })
                   }
                 />
-                <Input
+                <NumericInput
                   label="PTR (₹/pack)"
-                  type="number"
-                  step="0.01"
-                  min={0}
+                  allowDecimal
                   value={quickTallyForm.newPtrRupees}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     setQuickTallyForm({
                       ...quickTallyForm,
-                      newPtrRupees: parseFloat(e.target.value || '0'),
+                      newPtrRupees: v,
                     })
                   }
                   className="font-mono"
                 />
-                <Input
+                <NumericInput
                   label="MRP (₹/pack)"
-                  type="number"
-                  step="0.01"
-                  min={0}
+                  allowDecimal
                   value={quickTallyForm.newMrpRupees}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     setQuickTallyForm({
                       ...quickTallyForm,
-                      newMrpRupees: parseFloat(e.target.value || '0'),
+                      newMrpRupees: v,
                     })
                   }
                   className="font-mono"
@@ -2296,15 +2567,13 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
             {/* Strips + Loose Tablets Entry + Quick Presets */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Input
+                <NumericInput
                   label={`${quickTallyForm.mode === 'ADD' ? 'Add' : 'Counted'} ${quickTallyEntry.item.packUnitLabel}s (×${quickTallyPreview.packSize})`}
-                  type="number"
-                  min={0}
                   value={quickTallyForm.packs}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     setQuickTallyForm({
                       ...quickTallyForm,
-                      packs: Math.max(0, Number(e.target.value)),
+                      packs: v,
                     })
                   }
                   className="font-mono font-bold text-base"
@@ -2326,15 +2595,13 @@ export const StockPage: React.FC<StockPageProps> = ({ settings }) => {
               </div>
 
               <div className="space-y-1.5">
-                <Input
+                <NumericInput
                   label={`${quickTallyForm.mode === 'ADD' ? 'Add' : 'Counted'} Loose ${quickTallyEntry.item.looseUnitLabel}s`}
-                  type="number"
-                  min={0}
                   value={quickTallyForm.looseUnits}
-                  onChange={(e) =>
+                  onValueChange={(v) =>
                     setQuickTallyForm({
                       ...quickTallyForm,
-                      looseUnits: Math.max(0, Number(e.target.value)),
+                      looseUnits: v,
                     })
                   }
                   className="font-mono font-bold text-base"

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -9,6 +10,8 @@ if (!targetPath) {
 }
 
 const customSignCmd = (process.env.WINDOWS_SIGN_COMMAND || '').trim();
+const pfxBase64 = (process.env.WINDOWS_PFX_BASE64 || '').trim();
+const pfxPassword = process.env.WINDOWS_PFX_PASSWORD || '';
 const thumbprint = (process.env.WINDOWS_CERT_THUMBPRINT || '').trim();
 const digestAlgo = (process.env.WINDOWS_DIGEST_ALGO || 'sha256').trim();
 const timestampUrl = (process.env.WINDOWS_TIMESTAMP_URL || 'http://timestamp.digicert.com').trim();
@@ -46,6 +49,39 @@ if (customSignCmd) {
   console.log(`[sign] Running custom sign command for ${path.basename(targetPath)}...`);
   const res = spawnSync(finalCmd, { shell: true, stdio: 'inherit' });
   process.exit(res.status ?? 1);
+}
+
+if (pfxBase64) {
+  const signtool = findSignTool();
+  if (!signtool) {
+    console.error(
+      '[sign] WINDOWS_PFX_BASE64 is set, but signtool.exe was not found. Install Windows 10/11 SDK.'
+    );
+    process.exit(1);
+  }
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-sign-'));
+  const pfxPath = path.join(tmpDir, 'cert.pfx');
+  try {
+    fs.writeFileSync(pfxPath, Buffer.from(pfxBase64, 'base64'));
+    const args = ['sign', '/fd', digestAlgo, '/f', pfxPath];
+    if (pfxPassword) {
+      args.push('/p', pfxPassword);
+    }
+    if (timestampUrl) {
+      if (useTsp) {
+        args.push('/tr', timestampUrl, '/td', digestAlgo);
+      } else {
+        args.push('/t', timestampUrl);
+      }
+    }
+    args.push(targetPath);
+
+    console.log(`[sign] Signing ${path.basename(targetPath)} with PFX certificate...`);
+    const res = spawnSync(signtool, args, { stdio: 'inherit' });
+    process.exit(res.status ?? 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 }
 
 if (thumbprint) {

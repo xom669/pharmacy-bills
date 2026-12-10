@@ -46,11 +46,18 @@ export async function printViaIsolatedIframe(config: PrintJobConfig): Promise<vo
     return;
   }
 
-  // Clone stylesheets from parent document so bundled Tailwind & Fontsource CSS apply identically
+  // Clone stylesheets from parent document so bundled Tailwind & Fontsource CSS apply identically.
+  // Use resolved `link.href` to avoid relative-path failures inside about:blank iframes.
   const styleNodes = Array.from(
     document.querySelectorAll('link[rel="stylesheet"], style')
   )
-    .map((node) => node.outerHTML)
+    .map((node) => {
+      if (node.tagName === 'LINK') {
+        const link = node as HTMLLinkElement;
+        return `<link rel="stylesheet" href="${link.href}" />`;
+      }
+      return node.outerHTML;
+    })
     .join('\n');
 
   const colorAdjust =
@@ -85,6 +92,15 @@ export async function printViaIsolatedIframe(config: PrintJobConfig): Promise<vo
         outline: none !important;
         box-shadow: none !important;
       }
+      [data-print-doc] img[data-print-logo] {
+        width: 10mm !important;
+        height: 10mm !important;
+        max-width: 10mm !important;
+        max-height: 10mm !important;
+        object-fit: contain !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
     </style>
   </head>
   <body>
@@ -94,12 +110,50 @@ export async function printViaIsolatedIframe(config: PrintJobConfig): Promise<vo
   doc.close();
 
   await new Promise<void>((resolve) => {
+    let triggered = false;
     const finish = async () => {
+      if (triggered) return;
+      triggered = true;
       try {
         await doc.fonts.ready;
       } catch {
         // ignore
       }
+      // Wait for cloned stylesheets and all images (especially uploaded logos & QR) to decode
+      const links = Array.from(doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'));
+      await Promise.all(
+        links.map(
+          (link) =>
+            new Promise<void>((res) => {
+              if (link.sheet) {
+                res();
+                return;
+              }
+              link.addEventListener('load', () => res(), { once: true });
+              link.addEventListener('error', () => res(), { once: true });
+              setTimeout(res, 1500);
+            })
+        )
+      );
+      const imgs = Array.from(doc.querySelectorAll<HTMLImageElement>('img'));
+      await Promise.all(
+        imgs.map(async (img) => {
+          if (!img.complete) {
+            await new Promise<void>((res) => {
+              img.addEventListener('load', () => res(), { once: true });
+              img.addEventListener('error', () => res(), { once: true });
+              setTimeout(res, 1500);
+            });
+          }
+          try {
+            if (typeof img.decode === 'function') {
+              await img.decode();
+            }
+          } catch {
+            // ignore decode failures on fallback SVGs
+          }
+        })
+      );
       setTimeout(() => {
         win.focus();
         win.print();

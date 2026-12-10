@@ -1,6 +1,7 @@
 import { formatInr, formatInrNumber } from '../billing/amountInWords.js';
 import type {
   InvoiceRecord,
+  PharmacyNameFont,
   PrintFormatOptions,
 } from '../types/domain.js';
 
@@ -55,6 +56,7 @@ export interface InvoiceViewModel {
   dateTimeFormatted: string;
   pharmacy: {
     name: string;
+    nameFontFamily?: PharmacyNameFont;
     address: string;
     phone: string;
     dlNo: string;
@@ -220,6 +222,7 @@ export function buildInvoiceViewModel(
     dateTimeFormatted: `${dateFormatted} ${timeFormatted}`,
     pharmacy: {
       name: invoice.pharmacySnapshot.name,
+      nameFontFamily: invoice.pharmacySnapshot.nameFontFamily,
       address: invoice.pharmacySnapshot.address,
       phone: invoice.pharmacySnapshot.phone,
       dlNo: invoice.pharmacySnapshot.dlNo,

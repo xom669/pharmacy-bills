@@ -73,13 +73,14 @@ export function createDefaultSettings(): PharmacySettings {
     counterId: 'COUNTER-01',
     profile: {
       name: 'Pharmacy Bills',
+      nameFontFamily: 'MODERN_SANS',
       address: '',
       phone: '',
       dlNo: '',
       gstin: '',
       stateCode: '',
       stateName: '',
-      logoDataUrl: DEFAULT_LOGO_SVG,
+      logoDataUrl: '',
       upiId: '',
       termsAndConditions:
         'Goods once sold can only be returned within 7 days with valid batch receipt.',

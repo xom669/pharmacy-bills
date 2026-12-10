@@ -31,9 +31,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
   const loginAsGuest = useAuthStore((s) => s.loginAsGuest);
   const syncStatus = useSyncStore((s) => s.status);
 
+  const hasOnlyDefaultZeroUser =
+    settings.users.length === 1 &&
+    (settings.users[0]?.userCode ?? '') === '0000' &&
+    settings.users[0]?.pin === '0000';
+
   const [authMethod, setAuthMethod] = useState<LoginTab>('USER_ID');
-  const [identifier, setIdentifier] = useState('0000');
-  const [secret, setSecret] = useState('0000');
+  const [identifier, setIdentifier] = useState(hasOnlyDefaultZeroUser ? '0000' : '');
+  const [secret, setSecret] = useState(hasOnlyDefaultZeroUser ? '0000' : '');
   const [counterId, setCounterId] = useState(settings.counterId || 'COUNTER-01');
   const [showSecret, setShowSecret] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -41,8 +46,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
 
   const handleMethodChange = (nextMethod: LoginTab) => {
     setAuthMethod(nextMethod);
-    setIdentifier(nextMethod === 'USER_ID' ? '0000' : '');
-    setSecret(nextMethod === 'USER_ID' ? '0000' : '');
+    setIdentifier(nextMethod === 'USER_ID' && hasOnlyDefaultZeroUser ? '0000' : '');
+    setSecret(nextMethod === 'USER_ID' && hasOnlyDefaultZeroUser ? '0000' : '');
     setErrorMsg(null);
   };
 
@@ -89,7 +94,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
                 <img
                   src={settings.profile.logoDataUrl}
                   alt={settings.profile.name}
-                  className="w-11 h-11 rounded-lg border border-slate-200 bg-white object-contain p-1 shrink-0"
+                  className="h-11 max-w-[88px] w-auto rounded-lg border border-slate-200 bg-white object-contain p-1 shrink-0"
                 />
               ) : (
                 <BrandLogo size={44} />
@@ -191,7 +196,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
                 label="Operator User ID"
                 type="text"
                 autoComplete="username"
-                placeholder="Default: 0000"
+                placeholder={hasOnlyDefaultZeroUser ? 'Default: 0000' : 'Enter your User ID'}
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 leftIcon={<BadgeCheck className="w-4 h-4 text-primary" />}
@@ -206,7 +211,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
                   label="PIN / Password"
                   type={showSecret ? 'text' : 'password'}
                   autoComplete="current-password"
-                  placeholder="Default: 0000"
+                  placeholder={hasOnlyDefaultZeroUser ? 'Default: 0000' : 'Enter PIN or Password'}
                   value={secret}
                   onChange={(e) => setSecret(e.target.value)}
                   leftIcon={<KeyRound className="w-4 h-4 text-primary" />}
@@ -278,7 +283,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ settings, onSuccess }) => 
           </form>
 
           <div className="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-on-surface-variant">
-            <span>Change default 0000/0000 credentials in Settings → Users & Roles.</span>
+            <span>Add users and manage User IDs &amp; Passwords in Settings → Authentications &amp; Security.</span>
             <span className="font-mono">Counter: {counterId}</span>
           </div>
         </div>

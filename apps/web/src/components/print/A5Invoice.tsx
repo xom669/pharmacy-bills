@@ -1,6 +1,10 @@
 import React from 'react';
-import type { InvoiceViewModel, PrintFormatOptions } from '@medpulse/shared';
-import { BrandLogo } from '../ui/BrandLogo';
+import {
+  resolvePharmacyNameFontFamily,
+  type InvoiceViewModel,
+  type PrintFormatOptions,
+} from '@medpulse/shared';
+import { PrintBillLogo } from './PrintBillLogo';
 
 interface A5InvoiceProps {
   vm: InvoiceViewModel;
@@ -50,20 +54,16 @@ export const A5Invoice: React.FC<A5InvoiceProps> = ({ vm, options, qrDataUrl }) 
 
             <div>
               {/* Header Band */}
-              <div className="flex items-start justify-between border-b-2 border-slate-800 pb-1.5 mb-1.5">
-                <div className="flex items-start gap-2.5">
-                  {options.showLogo &&
-                    (vm.pharmacy.logoDataUrl ? (
-                      <img
-                        src={vm.pharmacy.logoDataUrl}
-                        alt="Logo"
-                        className="w-9 h-9 object-contain"
-                      />
-                    ) : (
-                      <BrandLogo size={36} />
-                    ))}
-                  <div>
-                    <div className="text-sm font-bold text-slate-900 leading-tight">
+              <div className="flex items-start justify-between border-b-2 border-slate-800 pb-1.5 mb-1.5 break-inside-avoid">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {options.showLogo && (
+                    <PrintBillLogo logoDataUrl={vm.pharmacy.logoDataUrl} variant="a5" />
+                  )}
+                  <div className="min-w-0">
+                    <div
+                      className="text-sm font-bold text-slate-900 leading-tight break-words"
+                      style={{ fontFamily: resolvePharmacyNameFontFamily(vm.pharmacy.nameFontFamily) }}
+                    >
                       {vm.pharmacy.name}
                     </div>
                     <div className="text-[9.5px] text-slate-600">{vm.pharmacy.address}</div>

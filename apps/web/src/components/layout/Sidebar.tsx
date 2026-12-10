@@ -57,7 +57,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <img
               src={settings.profile.logoDataUrl}
               alt={settings.profile.name}
-              className="w-9 h-9 rounded-lg object-contain bg-white border border-slate-200 shrink-0"
+              className="h-9 max-w-[72px] w-auto rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0"
             />
           ) : (
             <BrandLogo size={36} />

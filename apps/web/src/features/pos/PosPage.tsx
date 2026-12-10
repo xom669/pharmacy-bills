@@ -1080,49 +1080,69 @@ export const PosPage: React.FC<PosPageProps> = ({
                       </td>
 
                       <td className="px-3 py-2 text-center">
-                        <div className="inline-flex items-center gap-1">
-                          <input
-                            ref={(el) => {
-                              qtyRefs.current[draftLine.lineId] = el;
-                            }}
-                            type="number"
-                            min={1}
-                            aria-label={`Quantity for ${draftLine.itemName}`}
-                            value={draftLine.qtyUnits}
-                            onChange={(e) =>
-                              pos.updateLineQty(draftLine.lineId, Number(e.target.value))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                if (pos.discountMode === 'PER_ITEM') {
-                                  const dEl = discRefs.current[draftLine.lineId];
-                                  dEl?.focus();
-                                  dEl?.select();
-                                } else {
-                                  scanInputRef.current?.focus();
-                                  scanInputRef.current?.select();
-                                }
+                        <div className="inline-flex flex-col items-center gap-0.5">
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              ref={(el) => {
+                                qtyRefs.current[draftLine.lineId] = el;
+                              }}
+                              type="number"
+                              min={1}
+                              aria-label={`Quantity for ${draftLine.itemName}`}
+                              value={draftLine.qtyUnits}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) =>
+                                pos.updateLineQty(draftLine.lineId, Number(e.target.value))
                               }
-                            }}
-                            className="w-14 h-8 px-1.5 rounded border border-slate-300 bg-white font-mono text-sm font-bold text-primary text-center focus:outline-none focus:border-primary"
-                          />
-                          {!draftLine.isCustomCharge && draftLine.packSize > 1 ? (
-                            <button
-                              type="button"
-                              onClick={() => pos.toggleLineLoose(draftLine.lineId)}
-                              title="Toggle Strip / Loose Unit"
-                              className="px-2 h-8 rounded border border-slate-300 bg-surface-container-low hover:bg-surface-container text-xs font-medium text-on-surface whitespace-nowrap"
-                            >
-                              {draftLine.isLoose
-                                ? draftLine.looseUnitLabel
-                                : `${draftLine.packUnitLabel} (${calcLine.baseUnitsDeducted}${draftLine.looseUnitLabel[0]})`}
-                            </button>
-                          ) : (
-                            <span className="text-xs text-on-surface-variant">
-                              {draftLine.packUnitLabel}
-                            </span>
-                          )}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  if (pos.discountMode === 'PER_ITEM') {
+                                    const dEl = discRefs.current[draftLine.lineId];
+                                    dEl?.focus();
+                                    dEl?.select();
+                                  } else {
+                                    scanInputRef.current?.focus();
+                                    scanInputRef.current?.select();
+                                  }
+                                }
+                              }}
+                              className="w-14 h-8 px-1.5 rounded border border-slate-300 bg-white font-mono text-sm font-bold text-primary text-center focus:outline-none focus:border-primary"
+                            />
+                            {!draftLine.isCustomCharge && draftLine.packSize > 1 ? (
+                              <button
+                                type="button"
+                                onClick={() => pos.toggleLineLoose(draftLine.lineId)}
+                                title="Toggle Strip / Loose Unit"
+                                className="px-2 h-8 rounded border border-slate-300 bg-surface-container-low hover:bg-surface-container text-xs font-medium text-on-surface whitespace-nowrap"
+                              >
+                                {draftLine.isLoose
+                                  ? draftLine.looseUnitLabel
+                                  : `${draftLine.packUnitLabel} (${calcLine.baseUnitsDeducted}${draftLine.looseUnitLabel[0]})`}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-on-surface-variant">
+                                {draftLine.packUnitLabel}
+                              </span>
+                            )}
+                          </div>
+                          {!draftLine.isCustomCharge && draftLine.batchId && (() => {
+                            const avail = batchStockMap.get(draftLine.batchId) ?? 0;
+                            const overStock = !settings.allowNegativeStock && calcLine.baseUnitsDeducted > avail;
+                            return (
+                              <span
+                                className={`text-[10px] font-mono ${
+                                  overStock
+                                    ? 'text-status-crimson-text font-bold'
+                                    : 'text-on-surface-variant'
+                                }`}
+                              >
+                                {overStock
+                                  ? `Only ${avail} ${draftLine.looseUnitLabel}s left`
+                                  : `Avail: ${avail} ${draftLine.looseUnitLabel}s`}
+                              </span>
+                            );
+                          })()}
                         </div>
                       </td>
 

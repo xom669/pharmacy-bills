@@ -415,9 +415,6 @@ export async function quickAddOrTallyStock(params: {
       }
 
       if (!targetBatch) {
-        if (params.mode === 'TALLY') {
-          throw new Error('Select a batch to manually tally.');
-        }
         const nb = params.newBatch;
         const expiryDate =
           nb?.expiryDate ||
@@ -762,16 +759,22 @@ export async function updateItemAndBatch(params: {
       await db.syncOutbox.put(makeOutboxItem('ITEM', updatedItem.id, updatedItem));
 
       if (params.batchEdit) {
-        const existing = await db.batches.get(params.batchEdit.batchId);
-        if (existing) {
-          const d = new Date(params.batchEdit.expiryDate + 'T00:00:00');
-          const mm = String(d.getMonth() + 1).padStart(2, '0');
-          const yy = String(d.getFullYear()).slice(-2);
+        const existing = params.batchEdit.batchId
+          ? await db.batches.get(params.batchEdit.batchId)
+          : undefined;
 
+        const expiryDate =
+          params.batchEdit.expiryDate ||
+          new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+        const d = new Date(expiryDate + 'T00:00:00');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yy = String(d.getFullYear()).slice(-2);
+
+        if (existing) {
           const updatedBatch: BatchRecord = {
             ...existing,
-            batchNo: params.batchEdit.batchNo.trim().toUpperCase(),
-            expiryDate: params.batchEdit.expiryDate,
+            batchNo: params.batchEdit.batchNo.trim().toUpperCase() || existing.batchNo,
+            expiryDate,
             expiryDisplay: `${mm}/${yy}`,
             mrpPaise: Math.max(0, Math.round(params.batchEdit.mrpPaise)),
             ptrPaise: Math.max(0, Math.round(params.batchEdit.ptrPaise)),
@@ -808,6 +811,57 @@ export async function updateItemAndBatch(params: {
             };
             await db.stockMovements.put(mov);
             await db.syncOutbox.put(makeOutboxItem('STOCK_MOVEMENT', mov.id, mov));
+          }
+        } else {
+          const targetQty = Math.max(0, Math.round(params.batchEdit.targetQtyBaseUnits));
+          const hasBatchData =
+            targetQty > 0 ||
+            Boolean(params.batchEdit.batchNo.trim()) ||
+            params.batchEdit.mrpPaise > 0 ||
+            params.batchEdit.ptrPaise > 0;
+          if (hasBatchData) {
+            const newBatchNo =
+              params.batchEdit.batchNo.trim().toUpperCase() ||
+              `${updatedItem.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'BAT'}01`;
+            const createdBatch: BatchRecord = {
+              id: crypto.randomUUID(),
+              pharmacyId: settings.pharmacyId,
+              itemId: updatedItem.id,
+              batchNo: newBatchNo,
+              expiryDate,
+              expiryDisplay: `${mm}/${yy}`,
+              mrpPaise: Math.max(0, Math.round(params.batchEdit.mrpPaise)),
+              ptrPaise: Math.max(0, Math.round(params.batchEdit.ptrPaise)),
+              supplierName: 'Opening / Manual Entry',
+              purchaseBillNo: 'MANUAL',
+              purchaseDate: nowIso.slice(0, 10),
+              updatedAt: nowIso,
+              updatedBy: settings.activeUser.name,
+            };
+            await db.batches.put(createdBatch);
+            await db.syncOutbox.put(makeOutboxItem('BATCH', createdBatch.id, createdBatch));
+
+            if (targetQty > 0) {
+              const mov: StockMovement = {
+                id: crypto.randomUUID(),
+                pharmacyId: settings.pharmacyId,
+                itemId: updatedItem.id,
+                batchId: createdBatch.id,
+                type: 'ADJUSTMENT',
+                qtyUnitsDelta: targetQty,
+                unitCostPaise: Math.round(
+                  createdBatch.ptrPaise / Math.max(1, updatedItem.packSize)
+                ),
+                referenceType: 'ADJUSTMENT',
+                referenceId: crypto.randomUUID(),
+                reason: 'Initial batch stock via Edit Item',
+                counterId: settings.counterId,
+                createdAt: nowIso,
+                createdBy: settings.activeUser.name,
+              };
+              await db.stockMovements.put(mov);
+              await db.syncOutbox.put(makeOutboxItem('STOCK_MOVEMENT', mov.id, mov));
+            }
           }
         }
       }

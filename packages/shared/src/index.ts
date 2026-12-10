@@ -4,3 +4,4 @@ export * from './billing/amountInWords.js';
 export * from './billing/invoiceNumber.js';
 export * from './billing/computeInvoice.js';
 export * from './print/buildInvoiceViewModel.js';
+export * from './print/pharmacyFonts.js';
