@@ -28,6 +28,19 @@
     "active": true,
     "targets": ["msi"],
     "createUpdaterArtifacts": true,
+    "windows": {
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com",
+      "tsp": true,
+      "signCommand": {
+        "cmd": "node",
+        "args": [
+          "-e",
+          "const fs=require('fs'),cp=require('child_process'),p=['scripts/windows-sign.mjs','../../scripts/windows-sign.mjs','../../../scripts/windows-sign.mjs'].find(f=>fs.existsSync(f));if(!p){console.error('windows-sign.mjs not found');process.exit(1);}const r=cp.spawnSync(process.execPath,[p,process.argv[1]],{stdio:'inherit'});process.exit(r.status??1);",
+          "%1"
+        ]
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
