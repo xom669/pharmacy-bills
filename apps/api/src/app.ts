@@ -22,7 +22,7 @@ const loginSchema = z.object({
 
 export async function buildApp(options: BuildAppOptions = {}) {
   const app = Fastify({ logger: false });
-  const store = options.store ?? new InMemorySyncStore();
+  const store: SyncStore = options.store ?? new InMemorySyncStore();
 
   await app.register(cors, {
     origin: options.corsOrigin ?? true,
@@ -32,7 +32,11 @@ export async function buildApp(options: BuildAppOptions = {}) {
     secret: options.jwtSecret ?? process.env.JWT_SECRET ?? 'medpulse-dev-secret-change-in-prod',
   });
 
-  app.get('/health', async () => ({ ok: true, service: 'medpulse-sync-api' }));
+  app.get('/health', async () => ({
+    ok: true,
+    service: 'medpulse-sync-api',
+    storage: store.kind ?? 'in-memory',
+  }));
 
   app.post('/auth/login', async (request, reply) => {
     const parsed = loginSchema.safeParse(request.body);
@@ -44,6 +48,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
     if (!resolvedUserId) {
       return reply.status(400).send({ error: 'userId, email, or identifier is required' });
     }
+    await store.ensureTenant?.(parsed.data.pharmacyId);
     const token = app.jwt.sign({
       pharmacyId: parsed.data.pharmacyId,
       userId: resolvedUserId,

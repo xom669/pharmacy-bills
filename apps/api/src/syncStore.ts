@@ -30,6 +30,8 @@ export interface PushEventInput {
 }
 
 export interface SyncStore {
+  readonly kind?: 'in-memory' | 'postgres';
+  ensureTenant?(pharmacyId: string): Promise<void>;
   pushEvents(
     pharmacyId: string,
     counterId: string,
@@ -55,6 +57,7 @@ export interface SyncStore {
 }
 
 export class InMemorySyncStore implements SyncStore {
+  readonly kind = 'in-memory' as const;
   private seq = 0;
   private events: StoredSyncEvent[] = [];
   private seenKeys = new Set<string>();

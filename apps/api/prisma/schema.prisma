@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 model Pharmacy {
@@ -21,13 +21,23 @@ model SyncEvent {
   seq            Int      @id @default(autoincrement())
   pharmacyId     String
   counterId      String
-  idempotencyKey String   @unique
+  idempotencyKey String
   entityType     String
   entityId       String
   payloadJson    Json
   createdAt      DateTime @default(now())
 
+  @@unique([pharmacyId, idempotencyKey])
   @@index([pharmacyId, seq])
+}
+
+model EntityVersion {
+  pharmacyId String
+  entityType String
+  entityId   String
+  updatedAt  String
+
+  @@id([pharmacyId, entityType, entityId])
 }
 
 model Invoice {
@@ -69,4 +79,6 @@ model ConflictLog {
   localTimestamp  String
   serverTimestamp String
   resolvedAt      DateTime @default(now())
+
+  @@index([pharmacyId, resolvedAt])
 }
