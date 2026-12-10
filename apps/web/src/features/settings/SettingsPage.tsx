@@ -23,6 +23,12 @@ import {
 } from '../../sync/SyncService';
 import { checkForAppUpdates, type UpdateStatus } from '../../utils/updater';
 import { useAppVersion } from '../../utils/appVersion';
+import {
+  exportBackupToFile,
+  importBackupViaTauriDialog,
+  restoreFullBackupPayload,
+} from '../../utils/backup';
+import { isTauriDesktop } from '../../utils/appVersion';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { BrandLogo, Button, Input, StatusBadge, Tabs } from '../../components/ui';
@@ -106,109 +112,51 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   const handleExportFullBackup = async () => {
-    const [
-      items,
-      batches,
-      stockMovements,
-      customers,
-      customerLedger,
-      invoices,
-      invoiceReturns,
-      scheduleHRegister,
-      expenses,
-      allSettings,
-    ] = await Promise.all([
-      db.items.toArray(),
-      db.batches.toArray(),
-      db.stockMovements.toArray(),
-      db.customers.toArray(),
-      db.customerLedger.toArray(),
-      db.invoices.toArray(),
-      db.invoiceReturns.toArray(),
-      db.scheduleHRegister.toArray(),
-      db.expenses.toArray(),
-      db.settings.toArray(),
-    ]);
+    try {
+      const result = await exportBackupToFile();
+      if (!result.saved) return;
+      pushToast({
+        kind: 'success',
+        title: 'Full JSON backup exported',
+        description: result.path ? `Saved to ${result.path}` : undefined,
+      });
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Backup export failed',
+        description: err instanceof Error ? err.message : 'Unable to save backup file',
+      });
+    }
+  };
 
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      version: 1,
-      data: {
-        items,
-        batches,
-        stockMovements,
-        customers,
-        customerLedger,
-        invoices,
-        invoiceReturns,
-        scheduleHRegister,
-        expenses,
-        settings: allSettings,
-      },
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pharmacy-bills-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    pushToast({ kind: 'success', title: 'Full JSON backup downloaded' });
+  const handleImportBackupDesktop = async () => {
+    try {
+      const res = await importBackupViaTauriDialog();
+      if (!res.imported) return;
+      pushToast({
+        kind: 'success',
+        title: 'Backup restored successfully',
+        description: `Imported ${res.itemCount ?? 0} products and ${res.invoiceCount ?? 0} invoices.`,
+      });
+    } catch (err) {
+      pushToast({
+        kind: 'error',
+        title: 'Restore failed',
+        description: err instanceof Error ? err.message : 'Invalid JSON file',
+      });
+    }
   };
 
   const handleRestoreBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text()) as {
-        data: {
-          items?: unknown[];
-          batches?: unknown[];
-          stockMovements?: unknown[];
-          customers?: unknown[];
-          customerLedger?: unknown[];
-          invoices?: unknown[];
-          invoiceReturns?: unknown[];
-          scheduleHRegister?: unknown[];
-          expenses?: unknown[];
-        };
-      };
-      if (!parsed.data) throw new Error('Invalid backup structure');
-      await db.transaction(
-        'rw',
-        [
-          db.items,
-          db.batches,
-          db.stockMovements,
-          db.customers,
-          db.customerLedger,
-          db.invoices,
-          db.invoiceReturns,
-          db.scheduleHRegister,
-          db.expenses,
-        ],
-        async () => {
-          if (parsed.data.items) await db.items.bulkPut(parsed.data.items as never[]);
-          if (parsed.data.batches) await db.batches.bulkPut(parsed.data.batches as never[]);
-          if (parsed.data.stockMovements)
-            await db.stockMovements.bulkPut(parsed.data.stockMovements as never[]);
-          if (parsed.data.customers)
-            await db.customers.bulkPut(parsed.data.customers as never[]);
-          if (parsed.data.customerLedger)
-            await db.customerLedger.bulkPut(parsed.data.customerLedger as never[]);
-          if (parsed.data.invoices)
-            await db.invoices.bulkPut(parsed.data.invoices as never[]);
-          if (parsed.data.invoiceReturns)
-            await db.invoiceReturns.bulkPut(parsed.data.invoiceReturns as never[]);
-          if (parsed.data.scheduleHRegister)
-            await db.scheduleHRegister.bulkPut(parsed.data.scheduleHRegister as never[]);
-          if (parsed.data.expenses)
-            await db.expenses.bulkPut(parsed.data.expenses as never[]);
-        }
-      );
-      pushToast({ kind: 'success', title: 'Backup restored successfully' });
+      const res = await restoreFullBackupPayload(await file.text());
+      pushToast({
+        kind: 'success',
+        title: 'Backup restored successfully',
+        description: `Imported ${res.itemCount} products and ${res.invoiceCount} invoices.`,
+      });
     } catch (err) {
       pushToast({
         kind: 'error',
@@ -730,6 +678,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <h3 className="text-sm font-bold text-on-surface">
               Local Backup & Restore (IndexedDB Snapshot)
             </h3>
+            <p className="text-xs text-status-amber-text bg-status-amber-bg border border-amber-200 rounded-lg px-3 py-2">
+              Data is currently stored in WebView2 IndexedDB &amp; localStorage. Uninstalling the app or clearing WebView2 profile data can wipe local records—export a JSON backup before updating.
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"
@@ -738,16 +689,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               >
                 Export Full Backup (.json)
               </Button>
-              <label className="inline-flex items-center gap-2 h-10 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer">
-                <Upload className="w-4 h-4 text-primary" />
-                <span>Restore Backup (.json)</span>
-                <input
-                  type="file"
-                  accept=".json"
-                  className="hidden"
-                  onChange={handleRestoreBackup}
-                />
-              </label>
+              {isTauriDesktop() ? (
+                <Button
+                  variant="secondary"
+                  icon={<Upload className="w-4 h-4 text-primary" />}
+                  onClick={handleImportBackupDesktop}
+                >
+                  Import Backup (.json)
+                </Button>
+              ) : (
+                <label className="inline-flex items-center gap-2 h-10 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+                  <Upload className="w-4 h-4 text-primary" />
+                  <span>Import Backup (.json)</span>
+                  <input
+                    type="file"
+                    accept=".json"
+                    className="hidden"
+                    onChange={handleRestoreBackup}
+                  />
+                </label>
+              )}
             </div>
           </div>
 
