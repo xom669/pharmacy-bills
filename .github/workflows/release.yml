@@ -60,6 +60,10 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Pharmacy Bills ${{ github.ref_name }}
           releaseBody: |
+            ### Quick Links (Direct Click)
+            - **Download & Pictured User Guide Web Page:** https://xom669.github.io/pharmacy-bills/
+            - **Pictured User Guide (PDF):** https://xom669.github.io/pharmacy-bills/Pharmacy_Bills_User_Guide.pdf
+
             Windows MSI installer and signed auto-updater artifacts (`latest.json`) for ${{ github.ref_name }}.
           releaseDraft: false
           prerelease: false
