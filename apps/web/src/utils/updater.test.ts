@@ -25,7 +25,7 @@ vi.mock('./appVersion', () => ({
 describe('checkForAppUpdates safety guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetAppVersion.mockResolvedValue('1.0.2');
+    mockGetAppVersion.mockResolvedValue('1.0.3');
     mockRelaunch.mockResolvedValue(undefined);
   });
 

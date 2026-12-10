@@ -35,11 +35,14 @@ jobs:
       - name: Build shared package
         run: npm run build -w packages/shared
 
-      - name: Typecheck and run tests
-        run: |
-          npm run typecheck
-          npm test
-          cargo test --manifest-path apps/web/src-tauri/Cargo.toml
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run JS/TS tests
+        run: npm test
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path apps/web/src-tauri/Cargo.toml
 
       - name: Build, sign, and publish Windows MSI + updater latest.json
         uses: tauri-apps/tauri-action@v0
@@ -60,5 +63,5 @@ jobs:
             Windows MSI installer and signed auto-updater artifacts (`latest.json`) for ${{ github.ref_name }}.
           releaseDraft: false
           prerelease: false
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
           args: --bundles msi

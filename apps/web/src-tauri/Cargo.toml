@@ -1,6 +1,6 @@
 [package]
 name = "pharmacy_bills"
-version = "1.0.2"
+version = "1.0.3"
 description = "Pharmacy Bills — Offline-First Pharmacy POS & Stock System"
 authors = ["Dipanjan Baidya"]
 edition = "2021"

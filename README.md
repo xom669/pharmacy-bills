@@ -1,6 +1,6 @@
-# Pharmacy Bills v1.0.1
+# Pharmacy Bills v1.0.3
 
-**Author:** Dipanjan Baidya · **Version:** 1.0.1 · **Built on:** 10 Dec 2026
+**Author:** Dipanjan Baidya · **Version:** 1.0.3
 
 Offline-first Indian retail pharmacy POS, GST billing engine, FEFO stock ledger, customer dues, expenses, analytics, multi-format print preview (`80 mm Thermal`, `A5 Landscape`, `A4 Portrait`), Tauri v2 (Rust) Windows installer with auto-updater (`tauri-plugin-updater`), and Neon PostgreSQL sync API.
 
@@ -50,15 +50,15 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows-installer.ps1
 ```
 
 Installer output:
-* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.1_x64_en-US.msi`
-* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.1_x64_en-US.msi.sig`
+* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.3_x64_en-US.msi`
+* `apps/web/src-tauri/target/release/bundle/msi/Pharmacy Bills_1.0.3_x64_en-US.msi.sig`
 * `apps/web/src-tauri/target/release/pharmacy_bills.exe`
 
 ## Future App Updates (`tauri-plugin-updater`)
 
 * Public key is embedded in `apps/web/src-tauri/tauri.conf.json`.
 * Signing private key is stored locally at `apps/web/src-tauri/.tauri-updater.key` (git-ignored; keep secret!).
-* When releasing a new version (`1.0.1`), bump `version` in `apps/web/src-tauri/tauri.conf.json`, `Cargo.toml`, and `package.json`, run `scripts/build-windows-installer.ps1`, and upload the generated `.msi`, `.msi.sig`, and `latest.json` to your GitHub Releases endpoint.
+* When releasing a new version (`1.0.3`), update `version` in `apps/web/src-tauri/tauri.conf.json`, run `npm run version:sync` to sync `Cargo.toml` and all `package.json` files, commit, and push a `vX.Y.Z` tag (or run `scripts/build-windows-installer.ps1` locally). GitHub Actions automatically builds and publishes `.msi`, `.msi.sig`, and `latest.json` to GitHub Releases.
 
 ## Tests & Verification
 

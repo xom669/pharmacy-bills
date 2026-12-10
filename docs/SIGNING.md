@@ -37,7 +37,7 @@ Prerequisites:
 3. Verify the signature:
    ```powershell
    Get-AuthenticodeSignature "apps\web\src-tauri\target\release\pharmacy_bills.exe"
-   Get-AuthenticodeSignature "apps\web\src-tauri\target\release\bundle\msi\Pharmacy Bills_1.0.2_x64_en-US.msi"
+   Get-AuthenticodeSignature "apps\web\src-tauri\target\release\bundle\msi\Pharmacy Bills_1.0.3_x64_en-US.msi"
    ```
 
 ---
